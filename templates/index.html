@@ -125,6 +125,40 @@ td.trace-point {
 }
 td.capture-effect { animation: capture-flash 0.4s ease-out; }
 
+/* ---- battle presentation (style A) ---- */
+@keyframes board-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(3px, 1px); }
+}
+#board.battle-shake { animation: board-shake 0.3s ease-out; }
+
+.battle-flash {
+  position: absolute; pointer-events: none; border-radius: 50%; z-index: 90;
+  background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(255,210,74,0.5) 50%, transparent 75%);
+  animation: battle-flash-anim 0.45s ease-out forwards;
+}
+@keyframes battle-flash-anim {
+  0% { opacity: 0; transform: scale(0.3); }
+  30% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+.vanish-ghost {
+  position: absolute; pointer-events: none; display: flex; z-index: 95;
+  align-items: center; justify-content: center;
+  border-radius: 6px; color: #fff; font-weight: bold;
+  animation: vanish-anim 0.5s ease-in forwards;
+}
+@keyframes vanish-anim {
+  0% { opacity: 1; transform: scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(25deg); }
+}
+.vanish-ghost.side-A { background: #e8943a; border: 2px solid #b06818; }
+.vanish-ghost.side-B { background: #3a8ad0; border: 2px solid #1a5a90; }
+
 /* ---- SVG path highlight ---- */
 .svg-path-hl { stroke: #f0e060; stroke-width: 5; stroke-linecap: round; opacity: 0.5; }
 .svg-trace-player {
@@ -851,6 +885,69 @@ document.addEventListener('pointerdown', unlockMoveSounds, { once: true });
 document.addEventListener('keydown', unlockMoveSounds, { once: true });
 
 function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ---- battle presentation (style A) ----
+const SoundFX = { play() {}, toggleMute() {}, muted: false }; // replaced in a later task
+
+function boardShake() {
+  const b = document.getElementById('board');
+  if (!b) return;
+  b.classList.remove('battle-shake');
+  void b.offsetWidth; // restart animation
+  b.classList.add('battle-shake');
+}
+
+function spawnBattleFlash(r, c) {
+  const rect = getCellRect(r, c);
+  if (!rect) return;
+  const wrapper = document.querySelector('.board-wrapper');
+  if (!wrapper) return;
+  const wrapperRect = wrapper.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'battle-flash';
+  const size = Math.max(rect.width, rect.height) * 1.8;
+  el.style.left = (rect.left - wrapperRect.left + rect.width / 2 - size / 2) + 'px';
+  el.style.top = (rect.top - wrapperRect.top + rect.height / 2 - size / 2) + 'px';
+  el.style.width = size + 'px';
+  el.style.height = size + 'px';
+  wrapper.appendChild(el);
+  setTimeout(() => el.remove(), 500);
+}
+
+function spawnVanishGhost(r, c, name, side) {
+  const rect = getCellRect(r, c);
+  if (!rect) return;
+  const wrapper = document.querySelector('.board-wrapper');
+  if (!wrapper) return;
+  const wrapperRect = wrapper.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'vanish-ghost side-' + (side === 'A' ? 'A' : 'B');
+  el.textContent = name || '?';
+  el.style.left = (rect.left - wrapperRect.left) + 'px';
+  el.style.top = (rect.top - wrapperRect.top) + 'px';
+  el.style.width = rect.width + 'px';
+  el.style.height = rect.height + 'px';
+  wrapper.appendChild(el);
+  setTimeout(() => el.remove(), 550);
+}
+
+// One battle's board-level presentation. evt = backend battle_event, (tr,tc) = battle cell.
+async function playBoardBattle(evt, tr, tc) {
+  boardShake();
+  spawnBattleFlash(tr, tc);
+  const losers = {
+    attacker_win: [[evt.defender_name, evt.defender_side]],
+    defender_win: [[evt.attacker_name, evt.attacker_side]],
+    sapper_mine:  [[evt.defender_name, evt.defender_side]],
+    mutual: [
+      [evt.attacker_name, evt.attacker_side],
+      [evt.defender_name, evt.defender_side],
+    ],
+  }[evt.kind] || [];
+  for (const [name, side] of losers) spawnVanishGhost(tr, tc, name, side);
+  SoundFX.play(evt.kind === 'mutual' || evt.kind === 'sapper_mine' ? 'boom' : 'clash');
+  await delay(450);
+}
 
 function posLabel(r, c) {
   const cols = 'ABCDE';
