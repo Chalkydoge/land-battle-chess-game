@@ -1,10 +1,12 @@
 import os
+import datetime
 
 from flask import Flask, jsonify, request, render_template
 import copy
 import random
 
 import layout
+import endgames
 from game_records import JsonlGameRecorder
 from pieceClasses import Post, Camp, Headquarters
 from pieceClasses import (Mar, Gen, MGen, BGen, Col, Maj, Capt, Lt, Spr,
@@ -287,7 +289,11 @@ def new_game():
     layout_seed = None
     rng = None
     if randomize:
-        layout_seed = random.SystemRandom().randrange(0, 2 ** 63)
+        if body.get("daily"):
+            # Same layout for everyone on the same day.
+            layout_seed = int(datetime.date.today().strftime("%Y%m%d"))
+        else:
+            layout_seed = random.SystemRandom().randrange(0, 2 ** 63)
         rng = random.Random(layout_seed)
     game.board = init_board(randomize=randomize, rng=rng)
     game.winner = None
@@ -326,7 +332,7 @@ def new_game():
     # Masking: AI treats B pieces as unknown until combat reveals them.
     set_hidden_mode(mode == "hidden")
     reset_reveal_tracking()
-    return jsonify(board_response())
+    return jsonify({**board_response(), "layout_seed": layout_seed})
 
 
 @app.route("/api/ai-debug")
@@ -523,6 +529,61 @@ def hint_move():
         return jsonify({**board_response(), "error": "no move available"}), 400
     a, b, i, j = move
     return jsonify({"hint": {"from": [a, b], "to": [i, j]}})
+
+
+@app.route("/api/endgames")
+def endgame_list():
+    """List available endgame challenges."""
+    return jsonify({"endgames": endgames.list_endgames()})
+
+
+@app.route("/api/endgame", methods=["POST"])
+def start_endgame():
+    """Start a curated endgame challenge (open visibility, player to move)."""
+    body = request.get_json(silent=True) or {}
+    spec = endgames.ENDGAMES.get(body.get("id"))
+    if spec is None:
+        return jsonify({"error": "unknown endgame"}), 400
+    if game.recorder is not None and not game.recorder.finished and game.board is not None:
+        finish_recording(game.winner, "new_game_started")
+    game.recorder = None
+
+    game.board = endgames.build_endgame_board(spec)
+    game.winner = None
+    game.turn = "B"
+    if body.get("difficulty", "easy") == "hard":
+        game.maxDepth = 12
+        set_search_profile("strong")
+    else:
+        game.maxDepth = 6
+        set_search_profile("fast")
+    game.mode = "open"
+    game.play_mode = "human-ai"
+    game.ply_count = 0
+    game.history = []
+    game.ai_mar_alive = check_ai_marshal(game.board)
+    game.last_ai_debug = None
+    game.last_ai_move = None
+    set_hidden_mode(False)
+    reset_reveal_tracking()
+    return jsonify({**board_response(), "endgame": {
+        "id": body.get("id"), "name": spec["name"],
+        "description": spec["description"],
+    }})
+
+
+@app.route("/api/timeout", methods=["POST"])
+def player_timeout():
+    """Player ran out of move time - AI wins. Enforced client-side, applied here."""
+    if game.board is None or game.winner is not None:
+        return jsonify({**board_response(), "error": "no active game"}), 400
+    if getattr(game, "play_mode", "human-ai") == "ai-ai" or game.turn != "B":
+        return jsonify({**board_response(), "error": "not player turn"}), 400
+    game.winner = "A"
+    if game.recorder is not None and not game.recorder.finished:
+        finish_recording("A", "timeout")
+        game.recorder = None
+    return jsonify(board_response())
 
 
 if __name__ == "__main__":

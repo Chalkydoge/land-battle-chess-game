@@ -89,6 +89,12 @@ td.move-to   { box-shadow: 0 0 0 3px #e04040; z-index: 2; }
 td.ai-from   { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
 td.ai-to     { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
 td.hint-cell { box-shadow: 0 0 0 3px #2fa84f; z-index: 2; }
+.timer-display { font-size: 14px; font-weight: 700; color: #2a6a2a; min-height: 18px; }
+.timer-display.timer-low { color: #d02020; animation: pulse 0.8s infinite; }
+.endgame-select {
+  font-size: 12px; padding: 3px 6px; border: 1px solid #b8ad8c;
+  border-radius: 4px; background: #fff; color: #333;
+}
 td.trace-point {
   outline: 2px dashed #d32f2f;
   outline-offset: -3px;
@@ -462,6 +468,32 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
           <button type="button" class="opt-btn" data-target="opt-diff" data-value="hard">困难</button>
         </div>
       </div>
+      <div class="tb-group">
+        <span class="tb-label">布局</span>
+        <input type="hidden" id="opt-daily" value="random">
+        <div class="option-group" id="daily-group">
+          <button type="button" class="opt-btn active" data-target="opt-daily" data-value="random">随机</button>
+          <button type="button" class="opt-btn" data-target="opt-daily" data-value="daily" title="当天所有对局使用同一布局">每日</button>
+        </div>
+      </div>
+      <div class="tb-group">
+        <span class="tb-label">限时</span>
+        <input type="hidden" id="opt-timer" value="0">
+        <div class="option-group" id="timer-group">
+          <button type="button" class="opt-btn active" data-target="opt-timer" data-value="0">关</button>
+          <button type="button" class="opt-btn" data-target="opt-timer" data-value="30">30秒</button>
+          <button type="button" class="opt-btn" data-target="opt-timer" data-value="60">60秒</button>
+        </div>
+      </div>
+      <div class="tb-group">
+        <span class="tb-label">残局</span>
+        <select id="endgame-select" class="endgame-select">
+          <option value="sapper_flag">工兵夺旗</option>
+          <option value="bomb_gambit">炸弹抉择</option>
+          <option value="outnumbered">以少胜多</option>
+        </select>
+        <button type="button" class="tb-start-btn" onclick="startEndgame()">挑战</button>
+      </div>
       <button class="tb-start-btn" onclick="startGame()">开始游戏</button>
       <button type="button" class="tb-start-btn" id="sfx-toggle" title="战斗音效开关">🔊</button>
       <button type="button" class="tb-start-btn" id="undo-btn" title="撤销你上一步和 AI 的回应" onclick="undoMove()">悔棋</button>
@@ -472,6 +504,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
       <div class="card" id="status-card">
         <h3>对局状态</h3>
         <div id="turn-display" class="turn-indicator">等待开始</div>
+        <div id="timer-display" class="timer-display"></div>
         <div id="result-display"></div>
         <div class="status-row">
           <span class="status-label">模式</span>
@@ -1331,10 +1364,11 @@ function initOptionButtons() {
 async function startGame() {
   gameMode = document.getElementById('opt-mode').value;
   gameDifficulty = document.getElementById('opt-diff').value;
+  const useDaily = document.getElementById('opt-daily').value === 'daily';
   const res = await fetch('/api/new-game', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({difficulty: gameDifficulty, mode: gameMode})
+    body: JSON.stringify({difficulty: gameDifficulty, mode: gameMode, daily: useDaily})
   });
   const data = await res.json();
   board = data.board;
@@ -1353,6 +1387,13 @@ async function startGame() {
   render();
   updatePanel();
   renderBattleLog();
+  moveTimerLimit = parseInt(document.getElementById('opt-timer').value, 10) || 0;
+  stopMoveTimer();
+  startMoveTimer();
+  if (useDaily && data.layout_seed) {
+    const turnEl = document.getElementById('turn-display');
+    if (turnEl && turn === 'B') turnEl.textContent = `每日一局 #${data.layout_seed} — 轮到你走棋`;
+  }
 }
 
 function updatePanel() {
@@ -1478,6 +1519,93 @@ async function onCellClick(e) {
 /* ==============================================================
    makeMove — the full animated turn sequence
    ============================================================== */
+// ---- move timer (限时模式) ----
+let moveTimerLimit = 0;      // seconds per player move, 0 = off
+let moveTimerLeft = 0;
+let moveTimerId = null;
+
+function renderTimer() {
+  const el = document.getElementById('timer-display');
+  if (!el) return;
+  if (!moveTimerLimit || !board || winner) {
+    el.textContent = '';
+    el.classList.remove('timer-low');
+    return;
+  }
+  el.textContent = `本步剩余 ${moveTimerLeft} 秒`;
+  el.classList.toggle('timer-low', moveTimerLeft <= 10);
+}
+
+function stopMoveTimer() {
+  if (moveTimerId !== null) {
+    clearInterval(moveTimerId);
+    moveTimerId = null;
+  }
+  const el = document.getElementById('timer-display');
+  if (el && (!moveTimerLimit || winner)) { el.textContent = ''; el.classList.remove('timer-low'); }
+}
+
+function startMoveTimer() {
+  stopMoveTimer();
+  if (!moveTimerLimit || !board || winner || turn !== 'B') {
+    renderTimer();
+    return;
+  }
+  moveTimerLeft = moveTimerLimit;
+  renderTimer();
+  moveTimerId = setInterval(async () => {
+    moveTimerLeft -= 1;
+    renderTimer();
+    if (moveTimerLeft > 0) return;
+    stopMoveTimer();
+    if (animating || winner) return;
+    const resp = await fetch('/api/timeout', { method: 'POST' });
+    const data = await resp.json();
+    if (!resp.ok) return;
+    winner = data.winner;
+    turn = data.turn;
+    SoundFX.play('lose');
+    render();
+    updatePanel();
+    renderTimer();
+  }, 1000);
+}
+
+// ---- endgame challenges (残局挑战) ----
+async function startEndgame() {
+  if (animating) return;
+  stopMoveTimer();
+  const id = document.getElementById('endgame-select').value;
+  const resp = await fetch('/api/endgame', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ id: id, difficulty: document.getElementById('opt-diff').value })
+  });
+  const data = await resp.json();
+  if (!resp.ok) return;
+  board = data.board;
+  turn = data.turn;
+  winner = data.winner;
+  gameMode = data.mode;
+  setOptionValue('opt-mode', 'open');
+  selected = null;
+  legalMoves = [];
+  overlays = [];
+  svgHighlightEdges = [];
+  animating = false;
+  lastPlayerMove = null;
+  lastAiMove = null;
+  lastMoveRecords = { player: null, ai: null };
+  battleRecords = [];
+  render();
+  updatePanel();
+  renderBattleLog();
+  moveTimerLimit = parseInt(document.getElementById('opt-timer').value, 10) || 0;
+  startMoveTimer();
+  const turnEl = document.getElementById('turn-display');
+  if (turnEl && data.endgame) turnEl.textContent = `残局：${data.endgame.name} — 轮到你走棋`;
+}
+
 async function undoMove() {
   if (animating) return;
   const resp = await fetch('/api/undo', { method: 'POST' });
@@ -1495,6 +1623,7 @@ async function undoMove() {
   lastMoveRecords = { player: null, ai: null };
   render();
   updatePanel();
+  startMoveTimer();
 }
 
 async function hintMove() {
@@ -1521,6 +1650,7 @@ async function hintMove() {
 
 async function makeMove(fr, fc, tr, tc) {
   // animating is already true (set by onCellClick before calling us)
+  stopMoveTimer();
   try {
     // Capture pre-move info
     const movingPiece = board[fr][fc].piece;
@@ -1669,6 +1799,7 @@ async function makeMove(fr, fc, tr, tc) {
     animating = false;
     render();
     updatePanel();
+    startMoveTimer();
   }
 }
 initOptionButtons();
