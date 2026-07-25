@@ -159,6 +159,29 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 .vanish-ghost.side-A { background: #e8943a; border: 2px solid #b06818; }
 .vanish-ghost.side-B { background: #3a8ad0; border: 2px solid #1a5a90; }
 
+/* ---- duel card (style B) ---- */
+#duel-overlay {
+  position: fixed; inset: 0; z-index: 200; cursor: pointer;
+  background: rgba(15, 18, 30, 0.88);
+  flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+}
+.duel-stage { display: flex; align-items: center; gap: 24px; }
+.duel-piece {
+  width: 110px; height: 72px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 24px; font-weight: 900;
+  box-shadow: 0 0 24px rgba(255, 210, 74, 0.55);
+}
+.duel-piece.side-A { background: #e8943a; border: 2px solid #b06818; }
+.duel-piece.side-B { background: #3a8ad0; border: 2px solid #1a5a90; }
+.duel-stage .duel-piece:first-child { animation: duel-in-left 0.35s ease-out; }
+.duel-stage .duel-piece:last-child { animation: duel-in-right 0.35s ease-out; }
+.duel-vs { color: #ffd24a; font-size: 34px; font-weight: 900; font-style: italic; }
+.duel-result { color: #fff; font-size: 20px; min-height: 28px; }
+@keyframes duel-in-left  { from { transform: translateX(-140px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes duel-in-right { from { transform: translateX(140px);  opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* ---- SVG path highlight ---- */
 .svg-path-hl { stroke: #f0e060; stroke-width: 5; stroke-linecap: round; opacity: 0.5; }
 .svg-trace-player {
@@ -493,6 +516,15 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
       </div>
     </div>
   </div>
+</div>
+
+<div id="duel-overlay" style="display:none">
+  <div class="duel-stage">
+    <div class="duel-piece side-B" id="duel-left"></div>
+    <div class="duel-vs">VS</div>
+    <div class="duel-piece side-A" id="duel-right"></div>
+  </div>
+  <div class="duel-result" id="duel-result"></div>
 </div>
 
 <script>
@@ -947,6 +979,62 @@ async function playBoardBattle(evt, tr, tc) {
   for (const [name, side] of losers) spawnVanishGhost(tr, tc, name, side);
   SoundFX.play(evt.kind === 'mutual' || evt.kind === 'sapper_mine' ? 'boom' : 'clash');
   await delay(450);
+}
+
+// ---- duel card (style B) ----
+function duelDisplayName(name) {
+  return name ? formatPieceName(name) : '?';
+}
+
+function duelResultText(evt) {
+  const an = duelDisplayName(evt.attacker_name);
+  const dn = duelDisplayName(evt.defender_name);
+  switch (evt.kind) {
+    case 'attacker_win': return `${an} 击败 ${dn}!`;
+    case 'defender_win': return `${dn} 守住了!${an} 阵亡`;
+    case 'sapper_mine':  return `${an} 排掉了地雷!`;
+    default:             return `${an} 与 ${dn} 同归于尽!`;
+  }
+}
+
+// Fullscreen duel card for a highlight battle. Click closes early; auto-closes ~1.5s.
+function showDuelCard(evt) {
+  return new Promise(resolve => {
+    const overlay = document.getElementById('duel-overlay');
+    const left = document.getElementById('duel-left');
+    const right = document.getElementById('duel-right');
+    const result = document.getElementById('duel-result');
+    // left = attacker, right = defender
+    left.textContent = duelDisplayName(evt.attacker_name);
+    left.className = 'duel-piece side-' + evt.attacker_side;
+    right.textContent = duelDisplayName(evt.defender_name);
+    right.className = 'duel-piece side-' + evt.defender_side;
+    result.textContent = '';
+    overlay.style.display = 'flex';
+    // restart entrance animations on repeated shows
+    void left.offsetWidth;
+    SoundFX.play('duel');
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      overlay.style.display = 'none';
+      overlay.removeEventListener('click', finish);
+      resolve();
+    };
+    overlay.addEventListener('click', finish);
+    setTimeout(() => { if (!done) result.textContent = duelResultText(evt); }, 600);
+    setTimeout(finish, 1500);
+  });
+}
+
+// Unified entry: highlight battles get the card first, then the board effect.
+async function playBattleSequence(events, tr, tc) {
+  for (const evt of (events || [])) {
+    if (evt.highlight) await showDuelCard(evt);
+    await playBoardBattle(evt, tr, tc);
+  }
 }
 
 function posLabel(r, c) {
