@@ -359,7 +359,10 @@ def make_move():
         game.board[tr][tc].piece = game.board[fr][fc].piece
         game.board[fr][fc].piece = None
     else:
-        event = build_battle_event(game.board[fr][fc].piece, game.board[tr][tc].piece)
+        event = build_battle_event(
+            game.board[fr][fc].piece, game.board[tr][tc].piece,
+            mode=game.mode, phase="player",
+        )
         if event is not None:
             battle_events.append(event)
         # Combat exposes both pieces publicly — let AI eval use their real rank.
@@ -417,7 +420,10 @@ def make_move():
             game.board[i][j].piece = game.board[a][b].piece
             game.board[a][b].piece = None
         else:
-            event = build_battle_event(game.board[a][b].piece, game.board[i][j].piece)
+            event = build_battle_event(
+                game.board[a][b].piece, game.board[i][j].piece,
+                mode=game.mode, phase="ai",
+            )
             if event is not None:
                 battle_events.append(event)
             mark_piece_revealed(game.board[a][b].piece)
