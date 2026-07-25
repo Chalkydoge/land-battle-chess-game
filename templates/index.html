@@ -1419,7 +1419,6 @@ async function makeMove(fr, fc, tr, tc) {
   try {
     // Capture pre-move info
     const movingPiece = board[fr][fc].piece;
-    const targetHadPiece = board[tr][tc].piece != null;
     const pieceText = movingPiece.name || '?';
     const pieceSide = movingPiece.side;
 
@@ -1480,11 +1479,6 @@ async function makeMove(fr, fc, tr, tc) {
     render();
     updatePanel();
 
-    if (targetHadPiece) {
-      const dstTd = document.querySelector(`#board td[data-row="${tr}"][data-col="${tc}"]`);
-      if (dstTd) dstTd.classList.add('capture-effect');
-    }
-
     await delay(500);
 
     // ---- Phase 3: show "AI thinking" while waiting for API ----
@@ -1496,6 +1490,8 @@ async function makeMove(fr, fc, tr, tc) {
     // NOW wait for API (may already be done, or may take seconds on hard mode)
     const data = await apiPromise;
     appendBattleRecords(data.battle_events);
+    const playerBattles = (data.battle_events || []).filter(e => e.phase !== 'ai');
+    const aiBattles = (data.battle_events || []).filter(e => e.phase === 'ai');
 
     // Apply the real board_after_player (corrects any optimistic inaccuracy)
     board = data.board_after_player;
@@ -1504,6 +1500,10 @@ async function makeMove(fr, fc, tr, tc) {
     lastMoveRecords.ai = null;
     render();
 
+    if (playerBattles.length) {
+      await playBattleSequence(playerBattles, tr, tc);
+    }
+
     // ---- Phase 4: AI animation ----
     if (data.ai_move && !data.winner) {
       const aiFrom = data.ai_move.from;
@@ -1511,7 +1511,6 @@ async function makeMove(fr, fc, tr, tc) {
       const aiCell = data.board_after_player[aiFrom[0]][aiFrom[1]];
       const aiPieceText = (aiCell.piece && aiCell.piece.name) ? aiCell.piece.name : '?';
       const aiPieceSide = aiCell.piece ? aiCell.piece.side : 'A';
-      const aiTargetHad = data.board_after_player[aiTo[0]][aiTo[1]].piece != null;
 
       const aiPath = findMovePath(aiFrom[0], aiFrom[1], aiTo[0], aiTo[1]);
       overlays = [
@@ -1539,9 +1538,8 @@ async function makeMove(fr, fc, tr, tc) {
       render();
       updatePanel();
 
-      if (aiTargetHad) {
-        const dstTd = document.querySelector(`#board td[data-row="${aiTo[0]}"][data-col="${aiTo[1]}"]`);
-        if (dstTd) dstTd.classList.add('capture-effect');
+      if (aiBattles.length) {
+        await playBattleSequence(aiBattles, aiTo[0], aiTo[1]);
       }
 
       await delay(500);
