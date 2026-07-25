@@ -156,8 +156,12 @@ def board_response():
     }
 
 
-def build_battle_event(attacker_piece, defender_piece):
-    """Build a battle event payload from two pieces before contact()."""
+def build_battle_event(attacker_piece, defender_piece, mode="open", phase=None):
+    """Build a battle event payload from two pieces before contact().
+
+    Must be called BEFORE mark_piece_revealed() so the first-reveal
+    highlight check sees the pre-battle `_revealed` state.
+    """
     if attacker_piece is None or defender_piece is None:
         return None
 
@@ -170,12 +174,29 @@ def build_battle_event(attacker_piece, defender_piece):
     else:
         kind = "defender_win"
 
+    dead = {
+        "attacker_win": [defender_piece],
+        "defender_win": [attacker_piece],
+        "sapper_mine": [defender_piece],
+        "mutual": [attacker_piece, defender_piece],
+    }[kind]
+    highlight = (
+        any(p.order in (8, 9) for p in dead)
+        or attacker_piece.order is None or defender_piece.order is None
+        or defender_piece.order == 10
+        or (mode == "hidden" and any(
+            p.side == "A" and not getattr(p, "_revealed", False)
+            for p in (attacker_piece, defender_piece)))
+    )
+
     return {
         "kind": kind,
         "attacker_side": attacker_piece.side,
         "attacker_name": attacker_piece.name,
         "defender_side": defender_piece.side,
         "defender_name": defender_piece.name,
+        "highlight": highlight,
+        "phase": phase,
     }
 
 
