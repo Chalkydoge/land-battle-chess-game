@@ -95,6 +95,31 @@ td.hint-cell { box-shadow: 0 0 0 3px #2fa84f; z-index: 2; }
   font-size: 12px; padding: 3px 6px; border: 1px solid #b8ad8c;
   border-radius: 4px; background: #fff; color: #333;
 }
+
+/* ---- user guide overlay ---- */
+#guide-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(15, 18, 30, 0.6);
+  display: flex; align-items: center; justify-content: center;
+}
+.guide-card {
+  position: relative; width: min(640px, 92vw); max-height: 84vh;
+  overflow-y: auto; background: #faf6ec; border-radius: 12px;
+  padding: 22px 26px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  line-height: 1.65; font-size: 14px; color: #333;
+}
+.guide-card h2 { margin-bottom: 8px; font-size: 20px; color: #2a4a1a; }
+.guide-card h4 { margin: 14px 0 4px; font-size: 15px; color: #4a6a2a; }
+.guide-card ul { margin: 4px 0 4px 20px; }
+.guide-card li { margin: 2px 0; }
+.guide-close {
+  position: absolute; top: 10px; right: 12px;
+  border: none; background: none; font-size: 18px;
+  cursor: pointer; color: #888;
+}
+.guide-close:hover { color: #333; }
+.g-blue { color: #3a8ad0; font-weight: 700; }
+.g-orange { color: #e8943a; font-weight: 700; }
 td.trace-point {
   outline: 2px dashed #d32f2f;
   outline-offset: -3px;
@@ -380,11 +405,14 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 /* ---- Compact top toolbar variant of .new-game-section ---- */
 .new-game-section.top-toolbar {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   padding: 10px 12px;
 }
+.tb-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tb-row .tb-start-btn { margin-left: auto; }
+.tb-row.tb-actions { border-top: 1px dashed #d8d0bc; padding-top: 8px; }
 .new-game-section.top-toolbar h3 { display: none; }
 .tb-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap; }
 .tb-label { font-size: 16px; color: #4a4a4a; font-weight: 700; }
@@ -452,6 +480,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 
   <div class="panel">
     <div class="card new-game-section top-toolbar">
+      <div class="tb-row">
       <div class="tb-group">
         <span class="tb-label">模式</span>
         <input type="hidden" id="opt-mode" value="hidden">
@@ -468,6 +497,8 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
           <button type="button" class="opt-btn" data-target="opt-diff" data-value="hard">困难</button>
         </div>
       </div>
+      </div>
+      <div class="tb-row">
       <div class="tb-group">
         <span class="tb-label">布局</span>
         <input type="hidden" id="opt-daily" value="random">
@@ -485,6 +516,8 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
           <button type="button" class="opt-btn" data-target="opt-timer" data-value="60">60秒</button>
         </div>
       </div>
+      </div>
+      <div class="tb-row">
       <div class="tb-group">
         <span class="tb-label">残局</span>
         <select id="endgame-select" class="endgame-select">
@@ -495,9 +528,13 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
         <button type="button" class="tb-start-btn" onclick="startEndgame()">挑战</button>
       </div>
       <button class="tb-start-btn" onclick="startGame()">开始游戏</button>
+      </div>
+      <div class="tb-row tb-actions">
       <button type="button" class="tb-start-btn" id="sfx-toggle" title="战斗音效开关">🔊</button>
       <button type="button" class="tb-start-btn" id="undo-btn" title="撤销你上一步和 AI 的回应" onclick="undoMove()">悔棋</button>
       <button type="button" class="tb-start-btn" id="hint-btn" title="让引擎推荐一步走法" onclick="hintMove()">提示</button>
+      <button type="button" class="tb-start-btn" id="guide-btn" title="使用指南" onclick="showGuide()">❓ 指南</button>
+      </div>
     </div>
 
     <div class="panel-grid">
@@ -552,6 +589,49 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
         <div id="battle-log" class="battle-log"></div>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="guide-overlay" style="display:none" onclick="if (event.target === this) hideGuide()">
+  <div class="guide-card">
+    <button type="button" class="guide-close" onclick="hideGuide()">✕</button>
+    <h2>使用指南</h2>
+
+    <h4>🎯 目标</h4>
+    <p>夺取对方<b>军旗</b>,或让对方无子可动。你执<span class="g-blue">蓝方</span>(下方),AI 执<span class="g-orange">橙方</span>(上方)。点击己方棋子后,绿色格子为可走位置。</p>
+
+    <h4>♟️ 棋子等级(大吃小)</h4>
+    <p>司令 &gt; 军长 &gt; 师长 &gt; 旅长 &gt; 团长 &gt; 营长 &gt; 连长 &gt; 排长 &gt; 工兵。同级相撞,同归于尽。</p>
+    <ul>
+      <li><b>炸弹</b>:与任何棋子同归于尽。</li>
+      <li><b>地雷</b>:不能移动,只有<b>工兵</b>能挖掉它,其他棋子撞雷阵亡。</li>
+      <li><b>军旗</b>:被吃即输,只能放在大本营。</li>
+      <li><b>工兵</b>:等级最低,但能挖雷,且在铁路上可拐弯行进。</li>
+    </ul>
+
+    <h4>🗺️ 地形</h4>
+    <ul>
+      <li><b>铁路</b>(两侧竖线与横线):棋子可直线滑行任意距离,工兵可拐弯。</li>
+      <li><b>行营</b>(圆形格):进入后不会被攻击。</li>
+      <li><b>大本营</b>(双框格):棋子进入后不能再移动。</li>
+    </ul>
+
+    <h4>🎮 对局设置(第一、二行)</h4>
+    <ul>
+      <li><b>模式</b>:暗手 = AI 棋子隐藏(战斗后揭示);明手 = 双方可见。</li>
+      <li><b>难度</b>:影响 AI 思考深度与时间。</li>
+      <li><b>布局</b>:随机开局;「每日」= 当天固定同一布局,适合刷成绩。</li>
+      <li><b>限时</b>:每步倒计时,超时判负。</li>
+      <li><b>残局</b>:选定残局点「挑战」,以少量兵力解题。</li>
+    </ul>
+
+    <h4>🛠️ 对局操作(最后一行)</h4>
+    <ul>
+      <li><b>悔棋</b>:撤销你上一步和 AI 的回应,可连续悔(最多 20 步)。</li>
+      <li><b>提示</b>:引擎推荐一步,绿框高亮 3 秒。暗手模式下引擎知道全部棋子,慎用。</li>
+      <li><b>🔊</b>:战斗音效开关。</li>
+      <li>关键战斗(司令/军长阵亡、炸弹、地雷、暗手首次揭示)会弹出对决动画,点击可跳过。</li>
+    </ul>
   </div>
 </div>
 
@@ -1519,6 +1599,21 @@ async function onCellClick(e) {
 /* ==============================================================
    makeMove — the full animated turn sequence
    ============================================================== */
+// ---- user guide (使用指南) ----
+function showGuide() {
+  const el = document.getElementById('guide-overlay');
+  if (el) el.style.display = 'flex';
+}
+
+function hideGuide() {
+  const el = document.getElementById('guide-overlay');
+  if (el) el.style.display = 'none';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') hideGuide();
+});
+
 // ---- move timer (限时模式) ----
 let moveTimerLimit = 0;      // seconds per player move, 0 = off
 let moveTimerLeft = 0;
