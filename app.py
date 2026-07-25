@@ -18,6 +18,7 @@ from algorithms import (
     contact,
     contactWithGameOverCheck,
     AIMove,
+    PlayerMove,
     get_last_search_debug,
     get_plan_debug_snapshot,
     set_search_profile,
@@ -44,6 +45,7 @@ class GameState:
         self.last_ai_debug = None
         self.last_ai_move = None
         self.recorder = None
+        self.history = []  # undo snapshots (human-ai mode only)
 
 
 game = GameState()
@@ -242,6 +244,27 @@ def finish_recording(winner, reason):
         game.recorder.finish(winner, reason, game.board)
 
 
+MAX_UNDO_HISTORY = 20
+
+
+def push_history_snapshot():
+    """Save a pre-move snapshot so /api/undo can revert one full round.
+
+    Board deepcopy carries piece `_revealed` flags, so hidden-mode reveal
+    state rolls back together with the position.
+    """
+    game.history.append({
+        "board": copy.deepcopy(game.board),
+        "winner": game.winner,
+        "turn": game.turn,
+        "ai_mar_alive": game.ai_mar_alive,
+        "last_ai_move": game.last_ai_move,
+        "ply_count": getattr(game, "ply_count", 0),
+    })
+    if len(game.history) > MAX_UNDO_HISTORY:
+        game.history.pop(0)
+
+
 # --------------- routes ---------------
 
 @app.route("/")
@@ -285,6 +308,7 @@ def new_game():
             game.maxDepth = 6
             set_search_profile("fast")
     game.mode = mode
+    game.history = []
     game.ai_mar_alive = True
     game.last_ai_debug = None
     game.last_ai_move = None
@@ -341,6 +365,8 @@ def make_move():
     legal = isLegal(game.board, (fr, fc))
     if (tr, tc) not in legal:
         return jsonify({**board_response(), "error": "illegal move"}), 400
+
+    push_history_snapshot()
 
     battle_events = []
     player_piece_before = game.board[fr][fc].piece
@@ -457,6 +483,46 @@ def make_move():
         **board_response(),
     }
     return jsonify(resp)
+
+
+
+@app.route("/api/undo", methods=["POST"])
+def undo_move():
+    """Revert to the state before the player's last move (undoes AI reply too)."""
+    if game.board is None:
+        return jsonify({**board_response(), "error": "no game"}), 400
+    if getattr(game, "play_mode", "human-ai") == "ai-ai":
+        return jsonify({**board_response(), "error": "undo unavailable in ai-ai mode"}), 400
+    if not game.history:
+        return jsonify({**board_response(), "error": "nothing to undo"}), 400
+    # A JSONL record can't represent takebacks — close it out instead of corrupting it.
+    if game.recorder is not None and not game.recorder.finished:
+        finish_recording(None, "undo_used")
+        game.recorder = None
+    snap = game.history.pop()
+    game.board = snap["board"]
+    game.winner = snap["winner"]
+    game.turn = snap["turn"]
+    game.ai_mar_alive = snap["ai_mar_alive"]
+    game.last_ai_move = snap["last_ai_move"]
+    game.ply_count = snap["ply_count"]
+    game.last_ai_debug = None
+    return jsonify(board_response())
+
+
+@app.route("/api/hint", methods=["POST"])
+def hint_move():
+    """Ask the engine for a suggested move for the player (side B)."""
+    if game.board is None or game.winner is not None:
+        return jsonify({**board_response(), "error": "no active game"}), 400
+    if getattr(game, "play_mode", "human-ai") == "ai-ai" or game.turn != "B":
+        return jsonify({**board_response(), "error": "not player turn"}), 400
+    board_copy = copy.deepcopy(game.board)
+    move, _ = PlayerMove(board_copy, game.maxDepth)
+    if move is None:
+        return jsonify({**board_response(), "error": "no move available"}), 400
+    a, b, i, j = move
+    return jsonify({"hint": {"from": [a, b], "to": [i, j]}})
 
 
 if __name__ == "__main__":

@@ -88,6 +88,7 @@ td.move-from { box-shadow: 0 0 0 3px #e04040; z-index: 2; }
 td.move-to   { box-shadow: 0 0 0 3px #e04040; z-index: 2; }
 td.ai-from   { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
 td.ai-to     { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
+td.hint-cell { box-shadow: 0 0 0 3px #2fa84f; z-index: 2; }
 td.trace-point {
   outline: 2px dashed #d32f2f;
   outline-offset: -3px;
@@ -463,6 +464,8 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
       </div>
       <button class="tb-start-btn" onclick="startGame()">开始游戏</button>
       <button type="button" class="tb-start-btn" id="sfx-toggle" title="战斗音效开关">🔊</button>
+      <button type="button" class="tb-start-btn" id="undo-btn" title="撤销你上一步和 AI 的回应" onclick="undoMove()">悔棋</button>
+      <button type="button" class="tb-start-btn" id="hint-btn" title="让引擎推荐一步走法" onclick="hintMove()">提示</button>
     </div>
 
     <div class="panel-grid">
@@ -1475,6 +1478,47 @@ async function onCellClick(e) {
 /* ==============================================================
    makeMove — the full animated turn sequence
    ============================================================== */
+async function undoMove() {
+  if (animating) return;
+  const resp = await fetch('/api/undo', { method: 'POST' });
+  const data = await resp.json();
+  if (!resp.ok) return;
+  board = data.board;
+  turn = data.turn;
+  winner = data.winner;
+  selected = null;
+  legalMoves = [];
+  overlays = [];
+  svgHighlightEdges = [];
+  lastPlayerMove = null;
+  lastAiMove = null;
+  lastMoveRecords = { player: null, ai: null };
+  render();
+  updatePanel();
+}
+
+async function hintMove() {
+  if (animating || winner || turn !== 'B') return;
+  const btn = document.getElementById('hint-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const resp = await fetch('/api/hint', { method: 'POST' });
+    const data = await resp.json();
+    if (!resp.ok || !data.hint) return;
+    overlays = overlays.filter(o => o.cls !== 'hint-cell').concat([
+      { row: data.hint.from[0], col: data.hint.from[1], cls: 'hint-cell' },
+      { row: data.hint.to[0], col: data.hint.to[1], cls: 'hint-cell' },
+    ]);
+    render();
+    setTimeout(() => {
+      overlays = overlays.filter(o => o.cls !== 'hint-cell');
+      render();
+    }, 3000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function makeMove(fr, fc, tr, tc) {
   // animating is already true (set by onCellClick before calling us)
   try {
