@@ -327,9 +327,10 @@ def contactWithGameOverCheck(a, b, i, j, data):
     elif data.board[i][j].piece.order == 0:
         data.winner = data.board[a][b].piece.side
     contact(a, b, i, j, data.board)
-    winner = isOver(data.board)
-    if winner != None:
-        data.winner = winner
+    if data.winner is None:
+        winner = isOver(data.board)
+        if winner != None:
+            data.winner = winner
 
 
 # two pieces make contact

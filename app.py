@@ -48,6 +48,11 @@ class GameState:
         self.last_ai_move = None
         self.recorder = None
         self.history = []  # undo snapshots (human-ai mode only)
+        self.ply_count = 0
+        self.is_endgame = False
+        self.initial_counts = {"A": {}, "B": {}}
+        self.dead_counts = {"A": {}, "B": {}}
+        self.battle_log = []
 
 
 game = GameState()
@@ -126,7 +131,59 @@ def check_ai_marshal(board):
     return False
 
 
+MAX_BATTLE_LOG = 40
+
+
+def compute_piece_counts(board):
+    """Count pieces per side by piece name for accurate scoreboard display."""
+    counts = {"A": {}, "B": {}}
+    if board is None:
+        return counts
+    for r in range(12):
+        for c in range(5):
+            p = board[r][c].piece
+            if p is not None:
+                counts[p.side][p.name] = counts[p.side].get(p.name, 0) + 1
+    return counts
+
+
+def _record_combat_casualties(event):
+    """Record battle log entry and dead piece counts from a battle event."""
+    if event is None:
+        return
+    game.battle_log.insert(0, event)
+    if len(game.battle_log) > MAX_BATTLE_LOG:
+        game.battle_log = game.battle_log[:MAX_BATTLE_LOG]
+
+    kind = event["kind"]
+    dead_pairs = []
+    if kind in ("attacker_win", "sapper_mine"):
+        dead_pairs.append((event["defender_side"], event["defender_name"]))
+    elif kind == "defender_win":
+        dead_pairs.append((event["attacker_side"], event["attacker_name"]))
+    elif kind == "mutual":
+        dead_pairs.append((event["attacker_side"], event["attacker_name"]))
+        dead_pairs.append((event["defender_side"], event["defender_name"]))
+
+    for side, name in dead_pairs:
+        if side in game.dead_counts and name:
+            game.dead_counts[side][name] = game.dead_counts[side].get(name, 0) + 1
+
+
+def _validate_b_placement(piece, row, col):
+    """Validate Junqi opening placement rules for a side-B piece."""
+    if isinstance(piece, Flag) and (row, col) not in HQ_POSITIONS_B:
+        return "军旗只能放在大本营"
+    if isinstance(piece, LMN) and row not in (10, 11):
+        return "地雷只能放在后两排"
+    if isinstance(piece, Bomb) and row == 6:
+        return "炸弹不能放在第一排"
+    return None
+
+
 def serialize_board(board, mode="hidden", ai_mar_alive=True):
+    if board is None:
+        return None
     result = []
     for r in range(12):
         row = []
@@ -136,9 +193,10 @@ def serialize_board(board, mode="hidden", ai_mar_alive=True):
             if cell.piece is not None:
                 p = cell.piece
                 if mode == "hidden" and p.side == "A":
-                    # Reveal AI flag when AI marshal is dead
-                    if not ai_mar_alive and p.order == 0:
-                        piece = {"name": p.name, "side": p.side, "order": p.order}
+                    # Reveal AI flag when AI marshal is dead, and keep AI pieces
+                    # exposed in combat visible on the board.
+                    if (not ai_mar_alive and p.order == 0) or getattr(p, "_revealed", False):
+                        piece = {"name": p.name, "side": p.side, "order": p.order, "revealed": True}
                     else:
                         piece = {"name": None, "side": p.side, "order": None}
                 else:
@@ -154,6 +212,18 @@ def board_response():
         "turn": game.turn,
         "winner": game.winner,
         "mode": game.mode,
+        "ply_count": game.ply_count,
+        "is_endgame": game.is_endgame,
+        "can_undo": len(game.history) > 0,
+        "can_setup": (
+            game.board is not None
+            and game.winner is None
+            and game.ply_count == 0
+            and not game.is_endgame
+        ),
+        "initial_counts": game.initial_counts,
+        "dead_counts": game.dead_counts,
+        "battle_log": list(game.battle_log),
         "recording": game.recorder.status() if game.recorder is not None else {"enabled": False},
         "ai_debug_current": get_plan_debug_snapshot(game.board, "A") if game.board is not None else None,
         "ai_debug_last_turn": game.last_ai_debug,
@@ -209,8 +279,8 @@ def serialize_move_piece(piece, mode, ai_mar_alive):
     if piece is None:
         return None
     if mode == "hidden" and piece.side == "A":
-        if not ai_mar_alive and piece.order == 0:
-            return {"name": piece.name, "side": piece.side, "order": piece.order}
+        if (not ai_mar_alive and piece.order == 0) or getattr(piece, "_revealed", False):
+            return {"name": piece.name, "side": piece.side, "order": piece.order, "revealed": True}
         return {"name": None, "side": piece.side, "order": None}
     return {"name": piece.name, "side": piece.side, "order": piece.order}
 
@@ -261,7 +331,9 @@ def push_history_snapshot():
         "turn": game.turn,
         "ai_mar_alive": game.ai_mar_alive,
         "last_ai_move": game.last_ai_move,
-        "ply_count": getattr(game, "ply_count", 0),
+        "ply_count": game.ply_count,
+        "battle_log": copy.deepcopy(game.battle_log),
+        "dead_counts": copy.deepcopy(game.dead_counts),
     })
     if len(game.history) > MAX_UNDO_HISTORY:
         game.history.pop(0)
@@ -315,7 +387,12 @@ def new_game():
             set_search_profile("fast")
     game.mode = mode
     game.history = []
-    game.ai_mar_alive = True
+    game.ply_count = 0
+    game.is_endgame = False
+    game.initial_counts = compute_piece_counts(game.board)
+    game.dead_counts = {"A": {}, "B": {}}
+    game.battle_log = []
+    game.ai_mar_alive = check_ai_marshal(game.board)
     game.last_ai_debug = None
     game.last_ai_move = None
     if mode == "open":
@@ -358,19 +435,55 @@ def legal_moves():
     return jsonify({"moves": [list(m) for m in moves]})
 
 
-@app.route("/api/move", methods=["POST"])
-def make_move():
+@app.route("/api/swap-pieces", methods=["POST"])
+def swap_pieces():
+    """Swap two side-B pieces before the first move (pre-game custom setup)."""
     if game.board is None or game.winner is not None:
+        return jsonify({**board_response(), "error": "当前无进行中的对局"}), 400
+    if game.ply_count > 0 or game.is_endgame:
+        return jsonify({**board_response(), "error": "仅可在开局走子前调整布阵"}), 400
+
+    body = request.get_json(silent=True) or {}
+    try:
+        r1, c1 = int(body["from_row"]), int(body["from_col"])
+        r2, c2 = int(body["to_row"]), int(body["to_col"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({**board_response(), "error": "参数无效"}), 400
+
+    if not (0 <= r1 < 12 and 0 <= c1 < 5 and 0 <= r2 < 12 and 0 <= c2 < 5):
+        return jsonify({**board_response(), "error": "坐标越界"}), 400
+    if (r1, c1) == (r2, c2):
         return jsonify(board_response())
 
-    body = request.get_json()
-    fr, fc = body["from_row"], body["from_col"]
-    tr, tc = body["to_row"], body["to_col"]
+    cell1, cell2 = game.board[r1][c1], game.board[r2][c2]
+    p1, p2 = cell1.piece, cell2.piece
+    if p1 is None or p2 is None or p1.side != "B" or p2.side != "B":
+        return jsonify({**board_response(), "error": "只能互换己方两枚棋子"}), 400
 
-    # validate
+    err = _validate_b_placement(p1, r2, c2) or _validate_b_placement(p2, r1, c1)
+    if err:
+        return jsonify({**board_response(), "error": err}), 400
+
+    cell1.piece, cell2.piece = p2, p1
+    if game.recorder is not None and not game.recorder.finished:
+        finish_recording(None, "layout_adjusted")
+        game.recorder = None
+    return jsonify(board_response())
+
+
+def _apply_player_move(fr, fc, tr, tc):
+    """Validate and apply a player move; returns (error_msg, result_dict)."""
+    if game.turn != "B":
+        return "not player turn", None
+    if not (0 <= fr < 12 and 0 <= fc < 5 and 0 <= tr < 12 and 0 <= tc < 5):
+        return "illegal move", None
+    src_piece = game.board[fr][fc].piece
+    if src_piece is None or src_piece.side != "B":
+        return "illegal move", None
+
     legal = isLegal(game.board, (fr, fc))
     if (tr, tc) not in legal:
-        return jsonify({**board_response(), "error": "illegal move"}), 400
+        return "illegal move", None
 
     push_history_snapshot()
 
@@ -384,9 +497,7 @@ def make_move():
         if recorder is not None else None
     )
     player_move_record = build_move_record(fr, fc, tr, tc, player_piece_before, game.mode, game.ai_mar_alive)
-    ai_move_record = None
 
-    # execute player move
     if player_target_before is None:
         game.board[tr][tc].piece = game.board[fr][fc].piece
         game.board[fr][fc].piece = None
@@ -397,6 +508,7 @@ def make_move():
         )
         if event is not None:
             battle_events.append(event)
+            _record_combat_casualties(event)
         # Combat exposes both pieces publicly — let AI eval use their real rank.
         mark_piece_revealed(game.board[fr][fc].piece)
         mark_piece_revealed(game.board[tr][tc].piece)
@@ -406,6 +518,7 @@ def make_move():
     if game.ai_mar_alive and not check_ai_marshal(game.board):
         game.ai_mar_alive = False
 
+    game.ply_count += 1
     board_after_player = serialize_board(game.board, game.mode, game.ai_mar_alive)
     if recorder is not None:
         player_terminal = terminal_record(game.winner, player_target_before)
@@ -421,18 +534,24 @@ def make_move():
         if player_terminal is not None:
             finish_recording(player_terminal["winner"], player_terminal["reason"])
 
-    if game.winner is not None:
-        return jsonify({
-            "player_move": {"from": [fr, fc], "to": [tr, tc]},
-            "board_after_player": board_after_player,
-            "ai_move": None,
-            "battle_events": battle_events,
-            "move_records": {"player": player_move_record, "ai": ai_move_record},
-            **board_response(),
-        })
+    if game.winner is None:
+        game.turn = "A"
 
-    # AI turn
+    return None, {
+        "player_move": {"from": [fr, fc], "to": [tr, tc]},
+        "board_after_player": board_after_player,
+        "player_move_record": player_move_record,
+        "battle_events": battle_events,
+    }
+
+
+def _apply_ai_move():
+    """Run AI search and apply its move; returns result_dict."""
     game.turn = "A"
+    recorder = active_recorder()
+    battle_events = []
+    ai_move_record = None
+
     board_copy = copy.deepcopy(game.board)
     result = AIMove(board_copy, game.maxDepth, prev_move=game.last_ai_move)
     ai_move, _ = result
@@ -458,9 +577,16 @@ def make_move():
             )
             if event is not None:
                 battle_events.append(event)
+                _record_combat_casualties(event)
             mark_piece_revealed(game.board[a][b].piece)
             mark_piece_revealed(game.board[i][j].piece)
             contactWithGameOverCheck(a, b, i, j, game)
+
+        # Check if AI marshal died on its own attacking move (e.g. bomb, mine, mutual)
+        if game.ai_mar_alive and not check_ai_marshal(game.board):
+            game.ai_mar_alive = False
+
+        game.ply_count += 1
         if recorder is not None:
             ai_terminal = terminal_record(game.winner, ai_target_before)
             recorder.record_ply(
@@ -477,19 +603,93 @@ def make_move():
                 finish_recording(ai_terminal["winner"], ai_terminal["reason"])
     else:
         game.last_ai_move = None
+        if game.winner is None:
+            game.winner = "B"
 
     game.turn = "B"
-    resp = {
-        "player_move": {"from": [fr, fc], "to": [tr, tc]},
-        "board_after_player": board_after_player,
+    return {
         "ai_move": {"from": [ai_move[0], ai_move[1]],
-                     "to": [ai_move[2], ai_move[3]]} if ai_move else None,
+                    "to": [ai_move[2], ai_move[3]]} if ai_move else None,
+        "ai_move_record": ai_move_record,
         "battle_events": battle_events,
-        "move_records": {"player": player_move_record, "ai": ai_move_record},
+    }
+
+
+@app.route("/api/player-move", methods=["POST"])
+def player_move():
+    """Apply only the player's move immediately so UI can resolve combat before AI thinks."""
+    if game.board is None or game.winner is not None:
+        return jsonify({**board_response(), "error": "no active game"}), 400
+
+    body = request.get_json(silent=True) or {}
+    fr, fc = body["from_row"], body["from_col"]
+    tr, tc = body["to_row"], body["to_col"]
+
+    err, res = _apply_player_move(fr, fc, tr, tc)
+    if err:
+        return jsonify({**board_response(), "error": err}), 400
+
+    return jsonify({
+        "player_move": res["player_move"],
+        "battle_events": res["battle_events"],
+        "move_records": {"player": res["player_move_record"], "ai": None},
+        **board_response(),
+    })
+
+
+@app.route("/api/ai-move", methods=["POST"])
+def ai_move():
+    """Run AI search and apply its response move after /api/player-move."""
+    if game.board is None or game.winner is not None:
+        return jsonify({**board_response(), "error": "no active game"}), 400
+    if game.turn != "A":
+        return jsonify({**board_response(), "error": "not ai turn"}), 400
+
+    res = _apply_ai_move()
+    return jsonify({
+        "ai_move": res["ai_move"],
+        "battle_events": res["battle_events"],
+        "move_records": {"player": None, "ai": res["ai_move_record"]},
+        **board_response(),
+    })
+
+
+@app.route("/api/move", methods=["POST"])
+def make_move():
+    """Combined player + AI move endpoint (kept for backward compatibility)."""
+    if game.board is None or game.winner is not None:
+        return jsonify(board_response())
+
+    body = request.get_json()
+    fr, fc = body["from_row"], body["from_col"]
+    tr, tc = body["to_row"], body["to_col"]
+
+    err, p_res = _apply_player_move(fr, fc, tr, tc)
+    if err:
+        return jsonify({**board_response(), "error": err}), 400
+
+    battle_events = list(p_res["battle_events"])
+    if game.winner is not None:
+        return jsonify({
+            "player_move": p_res["player_move"],
+            "board_after_player": p_res["board_after_player"],
+            "ai_move": None,
+            "battle_events": battle_events,
+            "move_records": {"player": p_res["player_move_record"], "ai": None},
+            **board_response(),
+        })
+
+    a_res = _apply_ai_move()
+    battle_events.extend(a_res["battle_events"])
+    resp = {
+        "player_move": p_res["player_move"],
+        "board_after_player": p_res["board_after_player"],
+        "ai_move": a_res["ai_move"],
+        "battle_events": battle_events,
+        "move_records": {"player": p_res["player_move_record"], "ai": a_res["ai_move_record"]},
         **board_response(),
     }
     return jsonify(resp)
-
 
 
 @app.route("/api/undo", methods=["POST"])
@@ -512,6 +712,8 @@ def undo_move():
     game.ai_mar_alive = snap["ai_mar_alive"]
     game.last_ai_move = snap["last_ai_move"]
     game.ply_count = snap["ply_count"]
+    game.battle_log = snap["battle_log"]
+    game.dead_counts = snap["dead_counts"]
     game.last_ai_debug = None
     return jsonify(board_response())
 
@@ -560,6 +762,10 @@ def start_endgame():
     game.mode = "open"
     game.play_mode = "human-ai"
     game.ply_count = 0
+    game.is_endgame = True
+    game.initial_counts = compute_piece_counts(game.board)
+    game.dead_counts = {"A": {}, "B": {}}
+    game.battle_log = []
     game.history = []
     game.ai_mar_alive = check_ai_marshal(game.board)
     game.last_ai_debug = None
