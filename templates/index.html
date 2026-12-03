@@ -59,6 +59,22 @@ table { border-collapse: separate; border-spacing: 6px; margin: 0 auto; position
 .river td { height: 22px; background: #4a8ac0; border: none; border-radius: 0; cursor: default; position: relative; }
 .river td::after { content: "~ ~ ~"; color: #90d0f0; font-size: 12px; letter-spacing: 2px; }
 
+/* ---- coordinate labels ---- */
+th.coord-col, th.coord-row, th.coord-corner {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(240, 236, 207, 0.85);
+  user-select: none;
+  pointer-events: none;
+  text-align: center;
+  vertical-align: middle;
+  background: transparent;
+  border: none;
+}
+th.coord-col { height: 18px; padding-bottom: 2px; }
+th.coord-row { width: 20px; padding-right: 4px; text-align: right; }
+th.coord-corner { width: 20px; height: 18px; }
+
 /* ---- cells ---- */
 td {
   width: 72px; height: 48px;
@@ -75,22 +91,36 @@ td {
 td.camp { border-radius: 50%; background: #b8cfa0; border: 2px dashed #6a8a4a; }
 td.hq { background: #a08060; border: 3px double #5a3a1a; border-radius: 6px; }
 td.empty { color: transparent; }
-td.camp.empty { background: #c8d8b4; }
-td.hq.empty { background: #b89878; }
+td.camp.empty { background: #c8d8b4; color: rgba(45, 76, 28, 0.62); font-size: 13px; font-weight: 700; }
+td.hq.empty { background: #b89878; color: rgba(65, 40, 18, 0.72); font-size: 12px; font-weight: 700; }
 
 td.side-A { background: #e8943a; color: #fff; text-shadow: none; border-color: #b06818; }
+td.side-A.revealed-ai { box-shadow: inset 0 0 0 2px rgba(255, 244, 196, 0.75); }
 td.side-B { background: #3a8ad0; color: #fff; text-shadow: none; border-color: #1a5a90; }
 
 /* ---- interaction states ---- */
 td.selected { box-shadow: 0 0 0 3px #ff2020, inset 0 0 6px rgba(255,0,0,.15); z-index: 2; }
+td.setup-selected { box-shadow: 0 0 0 3px #2fa84f, inset 0 0 8px rgba(47,168,79,.28); z-index: 2; }
+td.setup-swappable { cursor: grab; }
 td.highlight { background: #70d870 !important; color: #1a3a1a !important; text-shadow: none !important; border-color: #40a040 !important; box-shadow: inset 0 0 8px rgba(64,160,64,.3); }
 td.move-from { box-shadow: 0 0 0 3px #e04040; z-index: 2; }
 td.move-to   { box-shadow: 0 0 0 3px #e04040; z-index: 2; }
 td.ai-from   { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
 td.ai-to     { box-shadow: 0 0 0 3px #e88020; z-index: 2; }
 td.hint-cell { box-shadow: 0 0 0 3px #2fa84f; z-index: 2; }
-.timer-display { font-size: 14px; font-weight: 700; color: #2a6a2a; min-height: 18px; }
+.timer-display { font-size: 14px; font-weight: 700; color: #2a6a2a; min-height: 18px; text-align: center; }
 .timer-display.timer-low { color: #d02020; animation: pulse 0.8s infinite; }
+.endgame-desc {
+  font-size: 12px; color: #5a4620; background: #fbf4de;
+  border: 1px solid #e6d39c; border-radius: 6px;
+  padding: 6px 8px; margin: 6px 0; line-height: 1.45;
+}
+.status-toast {
+  font-size: 12px; color: #9c2b2b; background: #fdecec;
+  border: 1px solid #f5c2c2; border-radius: 6px;
+  padding: 5px 8px; margin-top: 6px; text-align: center; line-height: 1.4;
+}
+.status-toast.info { color: #1e5b2e; background: #eaf7ee; border-color: #b7dfc2; }
 .endgame-select {
   font-size: 12px; padding: 3px 6px; border: 1px solid #b8ad8c;
   border-radius: 4px; background: #fff; color: #333;
@@ -211,6 +241,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 .duel-stage .duel-piece:last-child { animation: duel-in-right 0.35s ease-out; }
 .duel-vs { color: #ffd24a; font-size: 34px; font-weight: 900; font-style: italic; }
 .duel-result { color: #fff; font-size: 20px; min-height: 28px; }
+.duel-hint { color: rgba(255,255,255,0.62); font-size: 13px; margin-top: 2px; }
 @keyframes duel-in-left  { from { transform: translateX(-140px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes duel-in-right { from { transform: translateX(140px);  opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -444,12 +475,24 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 .new-game-section.top-toolbar .opt-btn.active { box-shadow: none; }
 .new-game-section.top-toolbar .tb-start-btn {
   margin: 0 0 0 auto;
-  padding: 6px 18px;
-  font-size: 14px;
+  padding: 6px 14px;
+  font-size: 13px;
   width: auto;
   border-radius: 8px;
   flex-shrink: 0;
   white-space: nowrap;
+}
+.new-game-section.top-toolbar .tb-actions .tb-start-btn {
+  margin-left: 0;
+}
+.new-game-section.top-toolbar .tb-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.new-game-section.top-toolbar .tb-start-btn.active-mode {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+  box-shadow: 0 3px 8px rgba(180,83,9,.3);
 }
 @media (max-width: 1100px) {
   .page { flex-direction: column; align-items: center; }
@@ -464,6 +507,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
   }
   .new-game-section.top-toolbar { flex-wrap: wrap; justify-content: flex-start; }
   .new-game-section.top-toolbar .tb-start-btn { margin-left: auto; }
+  .new-game-section.top-toolbar .tb-actions .tb-start-btn { margin-left: 0; }
 }
 </style>
 </head>
@@ -530,8 +574,9 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
       <button class="tb-start-btn" onclick="startGame()">开始游戏</button>
       </div>
       <div class="tb-row tb-actions">
-      <button type="button" class="tb-start-btn" id="sfx-toggle" title="战斗音效开关">🔊</button>
-      <button type="button" class="tb-start-btn" id="undo-btn" title="撤销你上一步和 AI 的回应" onclick="undoMove()">悔棋</button>
+      <button type="button" class="tb-start-btn" id="sfx-toggle" title="全局音效开关（落子与战斗音效）">🔊</button>
+      <button type="button" class="tb-start-btn" id="setup-btn" title="开局走子前点击互换己方棋子位置" onclick="toggleSetupMode()">布阵</button>
+      <button type="button" class="tb-start-btn" id="undo-btn" title="撤销你上一步和 AI 的回应" onclick="undoMove()" disabled>悔棋</button>
       <button type="button" class="tb-start-btn" id="hint-btn" title="让引擎推荐一步走法" onclick="hintMove()">提示</button>
       <button type="button" class="tb-start-btn" id="guide-btn" title="使用指南" onclick="showGuide()">❓ 指南</button>
       </div>
@@ -542,7 +587,9 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
         <h3>对局状态</h3>
         <div id="turn-display" class="turn-indicator">等待开始</div>
         <div id="timer-display" class="timer-display"></div>
+        <div id="endgame-desc" class="endgame-desc" style="display:none"></div>
         <div id="result-display"></div>
+        <div id="status-toast" class="status-toast" style="display:none"></div>
         <div class="status-row">
           <span class="status-label">模式</span>
           <span class="status-value" id="s-mode">—</span>
@@ -618,7 +665,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 
     <h4>🎮 对局设置(第一、二行)</h4>
     <ul>
-      <li><b>模式</b>:暗手 = AI 棋子隐藏(战斗后揭示);明手 = 双方可见。</li>
+      <li><b>模式</b>:暗手 = AI 棋子隐藏(战斗后在棋盘上保持揭示);明手 = 双方可见。</li>
       <li><b>难度</b>:影响 AI 思考深度与时间。</li>
       <li><b>布局</b>:随机开局;「每日」= 当天固定同一布局,适合刷成绩。</li>
       <li><b>限时</b>:每步倒计时,超时判负。</li>
@@ -627,10 +674,11 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
 
     <h4>🛠️ 对局操作(最后一行)</h4>
     <ul>
+      <li><b>布阵</b>:普通对局第一步走子前,点击「布阵」可点选互换己方任意两枚棋子(需遵守军旗/地雷/炸弹布阵规则)。</li>
       <li><b>悔棋</b>:撤销你上一步和 AI 的回应,可连续悔(最多 20 步)。</li>
       <li><b>提示</b>:引擎推荐一步,绿框高亮 3 秒。暗手模式下引擎知道全部棋子,慎用。</li>
-      <li><b>🔊</b>:战斗音效开关。</li>
-      <li>关键战斗(司令/军长阵亡、炸弹、地雷、暗手首次揭示)会弹出对决动画,点击可跳过。</li>
+      <li><b>🔊</b>:全局音效开关(同时控制落子音与战斗音效)。</li>
+      <li>关键战斗(司令/军长阵亡、炸弹、地雷、暗手首次揭示)会弹出对决动画,点击或按空格可跳过。</li>
     </ul>
   </div>
 </div>
@@ -642,6 +690,7 @@ td.capture-effect { animation: capture-flash 0.4s ease-out; }
     <div class="duel-piece side-A" id="duel-right"></div>
   </div>
   <div class="duel-result" id="duel-result"></div>
+  <div class="duel-hint">点击任意处或按空格键跳过</div>
 </div>
 
 <script>
@@ -828,50 +877,54 @@ function rrNeighbors(r, c) {
   return out;
 }
 
-// BFS shortest path on railroad graph
-function bfsRailroadPath(fr, fc, tr, tc) {
+// BFS shortest path on railroad graph (respects occupied intermediate cells if boardState is given)
+function bfsRailroadPath(fr, fc, tr, tc, boardState = null) {
   const startKey = `${fr},${fc}`, endKey = `${tr},${tc}`;
   if (!RR_SET.has(startKey) || !RR_SET.has(endKey)) return null;
-  const prev = new Map();
-  prev.set(startKey, null);
-  const queue = [[fr, fc]];
-  while (queue.length > 0) {
-    const [r, c] = queue.shift();
-    if (r === tr && c === tc) {
-      // Reconstruct path
-      const path = [];
-      let key = endKey;
-      while (key !== null) {
-        const [pr, pc] = key.split(',').map(Number);
-        path.unshift([pr, pc]);
-        key = prev.get(key);
+  const runBfs = (checkBlocking) => {
+    const prev = new Map();
+    prev.set(startKey, null);
+    const queue = [[fr, fc]];
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      if (r === tr && c === tc) {
+        const path = [];
+        let key = endKey;
+        while (key !== null) {
+          const [pr, pc] = key.split(',').map(Number);
+          path.unshift([pr, pc]);
+          key = prev.get(key);
+        }
+        return path;
       }
-      return path;
-    }
-    for (const [nr, nc] of rrNeighbors(r, c)) {
-      const nk = `${nr},${nc}`;
-      if (!prev.has(nk)) {
+      for (const [nr, nc] of rrNeighbors(r, c)) {
+        const nk = `${nr},${nc}`;
+        if (prev.has(nk)) continue;
+        if (checkBlocking && boardState && !(nr === tr && nc === tc) && boardState[nr][nc].piece) {
+          continue;
+        }
         prev.set(nk, `${r},${c}`);
         queue.push([nr, nc]);
       }
     }
-  }
-  return null;
+    return null;
+  };
+  return (boardState ? runBfs(true) : null) || runBfs(false);
 }
 
 /**
  * Compute the waypoint path for a move: [[r,c], [r,c], ...]
  * - Single step: 2 waypoints
  * - Railroad straight line: all intermediate cells
- * - Railroad with turns (sapper): BFS shortest path
+ * - Railroad with turns (sapper): BFS shortest unblocked path
  */
-function findMovePath(fr, fc, tr, tc) {
+function findMovePath(fr, fc, tr, tc, boardState = board) {
   const dr = Math.abs(tr - fr), dc = Math.abs(tc - fc);
   // Adjacent move (1 step orthogonal or diagonal)
   if (dr <= 1 && dc <= 1) return [[fr, fc], [tr, tc]];
   // Both on railroad → BFS for shortest path (handles straight + turns)
   if (RR_SET.has(`${fr},${fc}`) && RR_SET.has(`${tr},${tc}`)) {
-    const path = bfsRailroadPath(fr, fc, tr, tc);
+    const path = bfsRailroadPath(fr, fc, tr, tc, boardState);
     if (path) return path;
   }
   // Fallback: direct (shouldn't happen for valid moves)
@@ -977,8 +1030,20 @@ let legalMoves = [];
 let turn = null;
 let winner = null;
 let animating = false;
+let aiThinking = false;
 let gameMode = 'hidden';
 let gameDifficulty = 'easy';
+let plyCount = 0;
+let canUndo = false;
+let canSetup = false;
+let isEndgame = false;
+let setupMode = false;
+let setupSelected = null;
+let currentEndgame = null;
+let currentDailySeed = null;
+let initialCounts = null;
+let deadCounts = { A: {}, B: {} };
+let toastTimerId = null;
 let overlays = [];
 let lastPlayerMove = null;
 let lastAiMove = null;
@@ -1019,7 +1084,7 @@ function unlockMoveSounds() {
 }
 
 function playMoveSound(kind) {
-  if (!moveSoundUnlocked) return;
+  if (!moveSoundUnlocked || SoundFX.muted) return;
   const audio = moveSounds[kind];
   if (!audio) return;
   try {
@@ -1174,7 +1239,7 @@ function duelResultText(evt) {
   }
 }
 
-// Fullscreen duel card for a highlight battle. Click closes early; auto-closes ~1.5s.
+// Fullscreen duel card for a highlight battle. Click or Space/Enter/Esc closes early; auto-closes ~1.5s.
 function showDuelCard(evt) {
   return new Promise(resolve => {
     const overlay = document.getElementById('duel-overlay');
@@ -1193,16 +1258,28 @@ function showDuelCard(evt) {
     SoundFX.play('duel');
 
     let done = false;
+    let resultTimer = null;
+    let autoTimer = null;
+    const onKey = (e) => {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        finish();
+      }
+    };
     const finish = () => {
       if (done) return;
       done = true;
+      if (resultTimer !== null) clearTimeout(resultTimer);
+      if (autoTimer !== null) clearTimeout(autoTimer);
       overlay.style.display = 'none';
       overlay.removeEventListener('click', finish);
+      document.removeEventListener('keydown', onKey);
       resolve();
     };
     overlay.addEventListener('click', finish);
-    setTimeout(() => { if (!done) result.textContent = duelResultText(evt); }, 600);
-    setTimeout(finish, 1500);
+    document.addEventListener('keydown', onKey);
+    resultTimer = setTimeout(() => { if (!done) result.textContent = duelResultText(evt); }, 600);
+    autoTimer = setTimeout(finish, 1500);
   });
 }
 
@@ -1313,38 +1390,62 @@ function appendBattleRecords(events) {
   renderBattleLog();
 }
 
-// Derive names of AI (side A) pieces whose identity became public through
-// battle. Safe to show even in 暗手 mode — this info is already visible in
-// the battle-log card.
-function computeRevealedOppPieces() {
-  const counts = {};
-  for (const item of battleRecords) {
-    const evt = item.evt;
-    if (!evt) continue;
-    if (evt.attacker_side === 'A' && evt.attacker_name) {
-      counts[evt.attacker_name] = (counts[evt.attacker_name] || 0) + 1;
-    }
-    if (evt.defender_side === 'A' && evt.defender_name) {
-      counts[evt.defender_name] = (counts[evt.defender_name] || 0) + 1;
+function syncBattleLogFromServer(serverLog) {
+  battleRecords = [];
+  if (Array.isArray(serverLog)) {
+    for (const evt of serverLog) {
+      const text = battleRecordText(evt);
+      if (text) battleRecords.push({ text, evt });
     }
   }
-  return counts;
+  if (battleRecords.length > MAX_BATTLE_RECORDS) {
+    battleRecords = battleRecords.slice(0, MAX_BATTLE_RECORDS);
+  }
+  renderBattleLog();
+}
+
+function showStatusToast(msg, isInfo = false, duration = 2600) {
+  const el = document.getElementById('status-toast');
+  if (!el) return;
+  if (toastTimerId !== null) {
+    clearTimeout(toastTimerId);
+    toastTimerId = null;
+  }
+  if (!msg) {
+    el.style.display = 'none';
+    el.textContent = '';
+    return;
+  }
+  el.textContent = msg;
+  el.className = isInfo ? 'status-toast info' : 'status-toast';
+  el.style.display = 'block';
+  if (duration > 0) {
+    toastTimerId = setTimeout(() => {
+      el.style.display = 'none';
+      toastTimerId = null;
+    }, duration);
+  }
 }
 
 /* ==============================================================
    Scoreboard
    ============================================================== */
-const PIECES_PER_SIDE = 25;
 // Display order for 兵种细分 — from highest rank to lowest / special
 const PIECE_ORDER_FOR_DISPLAY = [
   '司令', '军长', '师长', '旅长', '团长', '营长',
   '连长', '排长', '工兵', '炸弹', '地雷', '军旗',
 ];
-// Initial count of each piece type per side (matches make_pieces in app.py)
+// Default initial count of each piece type per side (matches make_pieces in layout.py)
 const INITIAL_PIECE_COUNTS = {
   '司令': 1, '军长': 1, '师长': 2, '旅长': 2, '团长': 2, '营长': 2,
   '连长': 3, '排长': 3, '工兵': 3, '炸弹': 2, '地雷': 3, '军旗': 1,
 };
+
+function sumCounts(counts) {
+  let total = 0;
+  for (const k of Object.keys(counts || {})) total += counts[k] || 0;
+  return total;
+}
 
 function computeSideStats(side) {
   const stats = { alive: 0, byName: {} };
@@ -1362,10 +1463,10 @@ function computeSideStats(side) {
   return stats;
 }
 
-function renderBreakdownChips(byName, initialCounts) {
+function renderBreakdownChips(byName, initCounts) {
   const chips = [];
   for (const name of PIECE_ORDER_FOR_DISPLAY) {
-    const initial = initialCounts[name] || 0;
+    const initial = initCounts[name] || 0;
     const alive = byName[name] || 0;
     if (initial === 0) continue;
     const lost = alive === 0;
@@ -1392,36 +1493,59 @@ function renderScoreboard() {
     return;
   }
 
+  const meInit = (initialCounts && initialCounts.B && sumCounts(initialCounts.B) > 0)
+    ? initialCounts.B : INITIAL_PIECE_COUNTS;
+  const opInit = (initialCounts && initialCounts.A && sumCounts(initialCounts.A) > 0)
+    ? initialCounts.A : INITIAL_PIECE_COUNTS;
+  const meTotal = sumCounts(meInit);
+  const opTotal = sumCounts(opInit);
+
   const me = computeSideStats('B');
   const op = computeSideStats('A');
-  meAliveEl.textContent = `${me.alive} / ${PIECES_PER_SIDE}`;
-  meLostEl.textContent = String(PIECES_PER_SIDE - me.alive);
-  opAliveEl.textContent = `${op.alive} / ${PIECES_PER_SIDE}`;
-  opLostEl.textContent = String(PIECES_PER_SIDE - op.alive);
+  meAliveEl.textContent = `${me.alive} / ${meTotal}`;
+  meLostEl.textContent = String(Math.max(0, meTotal - me.alive));
+  opAliveEl.textContent = `${op.alive} / ${opTotal}`;
+  opLostEl.textContent = String(Math.max(0, opTotal - op.alive));
 
   let html = '';
   html += '<div class="score-breakdown-title">我方兵种</div>';
-  html += renderBreakdownChips(me.byName, INITIAL_PIECE_COUNTS);
+  html += renderBreakdownChips(me.byName, meInit);
 
   html += '<div class="score-breakdown-title">对方兵种</div>';
   if (gameMode === 'open') {
-    html += renderBreakdownChips(op.byName, INITIAL_PIECE_COUNTS);
+    html += renderBreakdownChips(op.byName, opInit);
   } else {
-    // 暗棋模式：具体分布保密；但从战斗记录派生的"已暴露身份"属于公开信息
-    const revealed = computeRevealedOppPieces();
-    const revealedNames = Object.keys(revealed);
-    if (revealedNames.length > 0) {
-      const chips = PIECE_ORDER_FOR_DISPLAY
-        .filter(n => revealed[n])
-        .map(n => `<span class="score-chip"><span class="score-chip-name">${n}</span><span class="score-chip-count">×${revealed[n]}</span></span>`)
-        .join('');
-      html += `<div class="score-chip-row">${chips}</div>`;
-      html += '<div class="score-hidden-note">以上为战斗中已暴露过的敌方棋子；其他仍按暗手规则隐藏。</div>';
+    // 暗手模式：已显形存活的棋子来自棋盘，已阵亡棋子来自后端精确记录（不重复计数且随悔棋同步）
+    const revealedAlive = op.byName || {};
+    const eliminated = (deadCounts && deadCounts.A) ? deadCounts.A : {};
+    const aliveChips = PIECE_ORDER_FOR_DISPLAY
+      .filter(n => revealedAlive[n])
+      .map(n => `<span class="score-chip"><span class="score-chip-name">${n}</span><span class="score-chip-count">×${revealedAlive[n]}</span></span>`);
+    const deadChips = PIECE_ORDER_FOR_DISPLAY
+      .filter(n => eliminated[n])
+      .map(n => `<span class="score-chip score-chip-lost"><span class="score-chip-name">${n}</span><span class="score-chip-count">-${eliminated[n]}</span></span>`);
+
+    if (aliveChips.length > 0 || deadChips.length > 0) {
+      if (aliveChips.length > 0) {
+        html += `<div class="score-hidden-note">已显形（存活）：</div><div class="score-chip-row">${aliveChips.join('')}</div>`;
+      }
+      if (deadChips.length > 0) {
+        html += `<div class="score-hidden-note">已阵亡：</div><div class="score-chip-row">${deadChips.join('')}</div>`;
+      }
     } else {
-      html += '<div class="score-hidden-note">暗手模式下对方兵种按规则隐藏，仅能从战斗记录中获知已暴露的棋子。</div>';
+      html += '<div class="score-hidden-note">暗手模式下对方兵种隐藏，交战后会在棋盘和此处保留已揭示信息。</div>';
     }
   }
   breakdownEl.innerHTML = html;
+}
+
+function setOptionValue(targetId, value) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  target.value = String(value);
+  document.querySelectorAll(`.opt-btn[data-target="${targetId}"]`).forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.value === String(value));
+  });
 }
 
 function initOptionButtons() {
@@ -1430,18 +1554,69 @@ function initOptionButtons() {
     const buttons = group.querySelectorAll('.opt-btn');
     for (const btn of buttons) {
       btn.addEventListener('click', () => {
-        const targetId = btn.dataset.target;
-        const target = document.getElementById(targetId);
-        if (!target) return;
-        target.value = btn.dataset.value;
-        buttons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        setOptionValue(btn.dataset.target, btn.dataset.value);
       });
     }
   }
 }
 
-async function startGame() {
+function applyServerMeta(data) {
+  if (!data) return;
+  if (typeof data.ply_count === 'number') plyCount = data.ply_count;
+  if (typeof data.can_undo === 'boolean') canUndo = data.can_undo;
+  if (typeof data.can_setup === 'boolean') canSetup = data.can_setup;
+  if (typeof data.is_endgame === 'boolean') isEndgame = data.is_endgame;
+  if (data.initial_counts) initialCounts = data.initial_counts;
+  if (data.dead_counts) deadCounts = data.dead_counts;
+  if (!canSetup) {
+    setupMode = false;
+    setupSelected = null;
+  }
+  updateActionButtons();
+}
+
+function updateActionButtons() {
+  const undoBtn = document.getElementById('undo-btn');
+  if (undoBtn) undoBtn.disabled = !canUndo || animating;
+
+  const setupBtn = document.getElementById('setup-btn');
+  if (setupBtn) {
+    setupBtn.disabled = !canSetup || animating;
+    setupBtn.textContent = setupMode ? '完成布阵' : '布阵';
+    setupBtn.classList.toggle('active-mode', setupMode);
+  }
+
+  const hintBtn = document.getElementById('hint-btn');
+  if (hintBtn && !hintBtn.dataset.loading) {
+    hintBtn.disabled = !board || Boolean(winner) || animating || turn !== 'B' || setupMode;
+  }
+}
+
+function toggleSetupMode() {
+  if (!canSetup || animating || winner) return;
+  setupMode = !setupMode;
+  setupSelected = null;
+  selected = null;
+  legalMoves = [];
+  overlays = [];
+  svgHighlightEdges = [];
+  if (setupMode) {
+    stopMoveTimer();
+    showStatusToast('布阵模式：点击己方两枚棋子互换位置', true, 0);
+  } else {
+    showStatusToast('');
+    startMoveTimer();
+  }
+  updateActionButtons();
+  render();
+  updatePanel();
+}
+
+async function startGame(autoInit = false) {
+  if (animating) return;
+  if (!autoInit && board && !winner && plyCount > 0) {
+    if (!window.confirm('当前对局尚未结束，确定开始新对局吗？')) return;
+  }
   gameMode = document.getElementById('opt-mode').value;
   gameDifficulty = document.getElementById('opt-diff').value;
   const useDaily = document.getElementById('opt-daily').value === 'daily';
@@ -1455,25 +1630,27 @@ async function startGame() {
   turn = data.turn;
   winner = data.winner;
   gameMode = data.mode;
+  currentEndgame = null;
+  currentDailySeed = (useDaily && data.layout_seed) ? data.layout_seed : null;
+  setupMode = false;
+  setupSelected = null;
   selected = null;
   legalMoves = [];
   overlays = [];
   svgHighlightEdges = [];
   animating = false;
+  aiThinking = false;
   lastPlayerMove = null;
   lastAiMove = null;
   lastMoveRecords = { player: null, ai: null };
-  battleRecords = [];
+  applyServerMeta(data);
+  syncBattleLogFromServer(data.battle_log);
+  showStatusToast('');
   render();
   updatePanel();
-  renderBattleLog();
   moveTimerLimit = parseInt(document.getElementById('opt-timer').value, 10) || 0;
   stopMoveTimer();
   startMoveTimer();
-  if (useDaily && data.layout_seed) {
-    const turnEl = document.getElementById('turn-display');
-    if (turnEl && turn === 'B') turnEl.textContent = `每日一局 #${data.layout_seed} — 轮到你走棋`;
-  }
 }
 
 function updatePanel() {
@@ -1481,7 +1658,19 @@ function updatePanel() {
   document.getElementById('s-diff').textContent = gameDifficulty === 'hard' ? '困难' : '简单';
   const turnEl = document.getElementById('turn-display');
   const resultEl = document.getElementById('result-display');
+  const descEl = document.getElementById('endgame-desc');
   resultEl.innerHTML = '';
+
+  if (descEl) {
+    if (currentEndgame && currentEndgame.description) {
+      descEl.textContent = `残局目标：${currentEndgame.description}`;
+      descEl.style.display = 'block';
+    } else {
+      descEl.textContent = '';
+      descEl.style.display = 'none';
+    }
+  }
+
   if (!board) {
     turnEl.textContent = '等待开始'; turnEl.className = 'turn-indicator';
   } else if (winner) {
@@ -1490,16 +1679,29 @@ function updatePanel() {
     div.className = winner === 'B' ? 'result result-win' : 'result result-lose';
     div.textContent = winner === 'B' ? '你赢了！' : '你输了！';
     resultEl.appendChild(div);
-  } else if (animating) {
+  } else if (setupMode) {
+    turnEl.textContent = '调整布阵中';
+    turnEl.className = 'turn-indicator turn-player';
+  } else if (aiThinking) {
     turnEl.textContent = 'AI 思考中…';
     turnEl.className = 'turn-indicator turn-thinking';
+  } else if (animating) {
+    turnEl.textContent = turn === 'A' ? 'AI 回合' : '走子中…';
+    turnEl.className = turn === 'A' ? 'turn-indicator turn-ai' : 'turn-indicator turn-player';
   } else if (turn === 'B') {
-    turnEl.textContent = '你的回合';
+    if (currentEndgame && plyCount === 0) {
+      turnEl.textContent = `残局：${currentEndgame.name}`;
+    } else if (currentDailySeed && plyCount === 0) {
+      turnEl.textContent = `每日一局 #${currentDailySeed}`;
+    } else {
+      turnEl.textContent = '你的回合';
+    }
     turnEl.className = 'turn-indicator turn-player';
   } else {
     turnEl.textContent = 'AI 回合';
     turnEl.className = 'turn-indicator turn-ai';
   }
+
   const moveEl = document.getElementById('last-move');
   if (lastPlayerMove || lastAiMove) {
     let html = '';
@@ -1515,6 +1717,7 @@ function updatePanel() {
   } else {
     moveEl.innerHTML = '<div class="last-move-empty">暂无走子记录</div>';
   }
+  updateActionButtons();
   renderScoreboard();
 }
 
@@ -1522,29 +1725,60 @@ function render() {
   const table = document.getElementById('board');
   table.innerHTML = '';
   if (!board) { document.getElementById('board-svg').innerHTML = ''; return; }
+
+  // Column coordinate header (A - E)
+  const colHeader = document.createElement('tr');
+  const corner = document.createElement('th');
+  corner.className = 'coord-corner';
+  colHeader.appendChild(corner);
+  for (let c = 0; c < 5; c++) {
+    const th = document.createElement('th');
+    th.className = 'coord-col';
+    th.textContent = 'ABCDE'[c];
+    colHeader.appendChild(th);
+  }
+  table.appendChild(colHeader);
+
   for (let r = 0; r < 12; r++) {
     if (r === 6) {
       const sep = document.createElement('tr');
       sep.className = 'river';
+      const riverCoord = document.createElement('th');
+      riverCoord.className = 'coord-row';
+      sep.appendChild(riverCoord);
       for (let c = 0; c < 5; c++) sep.appendChild(document.createElement('td'));
       table.appendChild(sep);
     }
     const tr = document.createElement('tr');
+    const rowLabel = document.createElement('th');
+    rowLabel.className = 'coord-row';
+    rowLabel.textContent = String(12 - r);
+    tr.appendChild(rowLabel);
+
     for (let c = 0; c < 5; c++) {
       const td = document.createElement('td');
       const cell = board[r][c];
       td.className = cell.type;
       if (cell.piece) {
         td.classList.add('side-' + cell.piece.side);
+        if (cell.piece.side === 'A' && cell.piece.revealed && gameMode === 'hidden') {
+          td.classList.add('revealed-ai');
+        }
+        if (setupMode && cell.piece.side === 'B') {
+          td.classList.add('setup-swappable');
+        }
         td.textContent = cell.piece.name || '?';
       } else {
         td.classList.add('empty');
-        if (cell.type === 'camp') td.textContent = '营';
-        else if (cell.type === 'hq') td.textContent = '营';
+        if (cell.type === 'camp') td.textContent = '行营';
+        else if (cell.type === 'hq') td.textContent = '大本营';
       }
-      if (selected && selected.row === r && selected.col === c) td.classList.add('selected');
-      if (legalMoves.some(m => m[0] === r && m[1] === c)) td.classList.add('highlight');
-      if (isTracePointCell(r, c)) td.classList.add('trace-point');
+      if (setupMode && setupSelected && setupSelected.row === r && setupSelected.col === c) {
+        td.classList.add('setup-selected');
+      }
+      if (!setupMode && selected && selected.row === r && selected.col === c) td.classList.add('selected');
+      if (!setupMode && legalMoves.some(m => m[0] === r && m[1] === c)) td.classList.add('highlight');
+      if (!setupMode && isTracePointCell(r, c)) td.classList.add('trace-point');
       for (const o of overlays) {
         if (o.row === r && o.col === c) td.classList.add(o.cls);
       }
@@ -1565,18 +1799,70 @@ function render() {
   requestAnimationFrame(renderSVG);
 }
 
+function immovableReason(cell) {
+  if (!cell || !cell.piece) return '';
+  if (cell.piece.order === 10) return '地雷无法移动';
+  if (cell.piece.order === 0) return '军旗无法移动';
+  if (cell.type === 'hq') return '大本营内的棋子无法移动';
+  return '该棋子当前无路可走';
+}
+
 async function onCellClick(e) {
   if (!board || winner || animating) return;
   if (turn !== 'B') return;
   const r = parseInt(e.currentTarget.dataset.row);
   const c = parseInt(e.currentTarget.dataset.col);
+  const cell = board[r][c];
+
+  // Pre-game piece swap setup mode
+  if (setupMode) {
+    if (!cell.piece || cell.piece.side !== 'B') {
+      setupSelected = null;
+      render();
+      return;
+    }
+    if (!setupSelected) {
+      setupSelected = { row: r, col: c };
+      render();
+      return;
+    }
+    if (setupSelected.row === r && setupSelected.col === c) {
+      setupSelected = null;
+      render();
+      return;
+    }
+    const from = setupSelected;
+    setupSelected = null;
+    try {
+      const resp = await fetch('/api/swap-pieces', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ from_row: from.row, from_col: from.col, to_row: r, to_col: c })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showStatusToast(data.error || '无法互换这两枚棋子', false, 2600);
+        render();
+        return;
+      }
+      board = data.board;
+      applyServerMeta(data);
+      showStatusToast('已互换位置，继续调整或点击「完成布阵」开始走子', true, 2200);
+      render();
+      updatePanel();
+    } catch (_) {
+      showStatusToast('网络异常，请重试');
+      render();
+    }
+    return;
+  }
+
   if (selected && legalMoves.some(m => m[0] === r && m[1] === c)) {
     // Lock immediately before any await to prevent double-fire
     animating = true;
     await makeMove(selected.row, selected.col, r, c);
     return;
   }
-  const cell = board[r][c];
   if (cell.piece && cell.piece.side === 'B') {
     selected = {row: r, col: c};
     const res = await fetch(`/api/legal-moves?row=${r}&col=${c}`);
@@ -1586,6 +1872,11 @@ async function onCellClick(e) {
     legalMoves = data.moves;
     overlays = [];
     svgHighlightEdges = [];
+    if (legalMoves.length === 0) {
+      showStatusToast(immovableReason(cell), false, 1800);
+    } else {
+      showStatusToast('');
+    }
     render();
     return;
   }
@@ -1597,7 +1888,7 @@ async function onCellClick(e) {
 }
 
 /* ==============================================================
-   makeMove — the full animated turn sequence
+   Guide, timer, endgame, undo, hint, and two-phase makeMove
    ============================================================== */
 // ---- user guide (使用指南) ----
 function showGuide() {
@@ -1640,13 +1931,15 @@ function stopMoveTimer() {
   if (el && (!moveTimerLimit || winner)) { el.textContent = ''; el.classList.remove('timer-low'); }
 }
 
-function startMoveTimer() {
+function startMoveTimer(resumeSeconds = null) {
   stopMoveTimer();
-  if (!moveTimerLimit || !board || winner || turn !== 'B') {
+  if (!moveTimerLimit || !board || winner || turn !== 'B' || setupMode) {
     renderTimer();
     return;
   }
-  moveTimerLeft = moveTimerLimit;
+  moveTimerLeft = (typeof resumeSeconds === 'number' && resumeSeconds > 0)
+    ? resumeSeconds
+    : moveTimerLimit;
   renderTimer();
   moveTimerId = setInterval(async () => {
     moveTimerLeft -= 1;
@@ -1659,6 +1952,7 @@ function startMoveTimer() {
     if (!resp.ok) return;
     winner = data.winner;
     turn = data.turn;
+    applyServerMeta(data);
     SoundFX.play('lose');
     render();
     updatePanel();
@@ -1669,43 +1963,57 @@ function startMoveTimer() {
 // ---- endgame challenges (残局挑战) ----
 async function startEndgame() {
   if (animating) return;
+  if (board && !winner && plyCount > 0) {
+    if (!window.confirm('当前对局尚未结束，确定切换到残局挑战吗？')) return;
+  }
   stopMoveTimer();
   const id = document.getElementById('endgame-select').value;
+  gameDifficulty = document.getElementById('opt-diff').value;
   const resp = await fetch('/api/endgame', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ id: id, difficulty: document.getElementById('opt-diff').value })
+    body: JSON.stringify({ id: id, difficulty: gameDifficulty })
   });
   const data = await resp.json();
-  if (!resp.ok) return;
+  if (!resp.ok) {
+    showStatusToast(data.error || '加载残局失败');
+    return;
+  }
   board = data.board;
   turn = data.turn;
   winner = data.winner;
   gameMode = data.mode;
+  currentEndgame = data.endgame || null;
+  currentDailySeed = null;
   setOptionValue('opt-mode', 'open');
+  setupMode = false;
+  setupSelected = null;
   selected = null;
   legalMoves = [];
   overlays = [];
   svgHighlightEdges = [];
   animating = false;
+  aiThinking = false;
   lastPlayerMove = null;
   lastAiMove = null;
   lastMoveRecords = { player: null, ai: null };
-  battleRecords = [];
+  applyServerMeta(data);
+  syncBattleLogFromServer(data.battle_log);
+  showStatusToast('');
   render();
   updatePanel();
-  renderBattleLog();
   moveTimerLimit = parseInt(document.getElementById('opt-timer').value, 10) || 0;
   startMoveTimer();
-  const turnEl = document.getElementById('turn-display');
-  if (turnEl && data.endgame) turnEl.textContent = `残局：${data.endgame.name} — 轮到你走棋`;
 }
 
 async function undoMove() {
-  if (animating) return;
+  if (animating || !canUndo) return;
   const resp = await fetch('/api/undo', { method: 'POST' });
   const data = await resp.json();
-  if (!resp.ok) return;
+  if (!resp.ok) {
+    showStatusToast(data.error || '当前无法悔棋');
+    return;
+  }
   board = data.board;
   turn = data.turn;
   winner = data.winner;
@@ -1716,19 +2024,31 @@ async function undoMove() {
   lastPlayerMove = null;
   lastAiMove = null;
   lastMoveRecords = { player: null, ai: null };
+  applyServerMeta(data);
+  syncBattleLogFromServer(data.battle_log);
+  showStatusToast('已撤销上一回合', true, 1600);
   render();
   updatePanel();
   startMoveTimer();
 }
 
 async function hintMove() {
-  if (animating || winner || turn !== 'B') return;
+  if (animating || winner || turn !== 'B' || setupMode) return;
   const btn = document.getElementById('hint-btn');
-  if (btn) btn.disabled = true;
+  const savedTimerLeft = moveTimerLeft;
+  stopMoveTimer(); // Pause timer while engine computes hint
+  if (btn) {
+    btn.disabled = true;
+    btn.dataset.loading = '1';
+    btn.textContent = '思考中…';
+  }
   try {
     const resp = await fetch('/api/hint', { method: 'POST' });
     const data = await resp.json();
-    if (!resp.ok || !data.hint) return;
+    if (!resp.ok || !data.hint) {
+      showStatusToast(data.error || '暂时无法生成提示');
+      return;
+    }
     overlays = overlays.filter(o => o.cls !== 'hint-cell').concat([
       { row: data.hint.from[0], col: data.hint.from[1], cls: 'hint-cell' },
       { row: data.hint.to[0], col: data.hint.to[1], cls: 'hint-cell' },
@@ -1739,16 +2059,22 @@ async function hintMove() {
       render();
     }, 3000);
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) {
+      delete btn.dataset.loading;
+      btn.textContent = '提示';
+      updateActionButtons();
+    }
+    startMoveTimer(savedTimerLeft);
   }
 }
 
 async function makeMove(fr, fc, tr, tc) {
   // animating is already true (set by onCellClick before calling us)
   stopMoveTimer();
+  showStatusToast('');
   try {
-    // Capture pre-move info
-    const movingPiece = board[fr][fc].piece;
+    const prePlayerBoard = board;
+    const movingPiece = prePlayerBoard[fr][fc].piece;
     const pieceText = movingPiece.name || '?';
     const pieceSide = movingPiece.side;
 
@@ -1756,8 +2082,8 @@ async function makeMove(fr, fc, tr, tc) {
     legalMoves = [];
     updatePanel();
 
-    // ---- Phase 1: highlight + path + player slide animation ----
-    const playerPath = findMovePath(fr, fc, tr, tc);
+    // ---- Phase 1: player move API (instant) + player slide animation ----
+    const playerPath = findMovePath(fr, fc, tr, tc, prePlayerBoard);
     overlays = [
       { row: fr, col: fc, cls: 'move-from' },
       { row: tr, col: tc, cls: 'move-to' },
@@ -1765,84 +2091,79 @@ async function makeMove(fr, fc, tr, tc) {
     svgHighlightEdges = pathToEdges(playerPath);
     render();
 
-    // Fire API in background — do NOT await yet
-    const apiPromise = fetch('/api/move', {
+    const playerRespPromise = fetch('/api/player-move', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({from_row: fr, from_col: fc, to_row: tr, to_col: tc})
-    }).then(r => r.json());
+    });
 
-    await delay(150);
+    await delay(100);
     playMoveSound('player');
     await animateMove(playerPath, pieceText, pieceSide);
 
-    // ---- Phase 2: optimistic local update for player move ----
-    // Apply player move locally so the user sees the result immediately,
-    // even if the API (which includes AI thinking) hasn't returned yet.
-    const preBoard = board; // save in case we need it
-    // Move piece locally
-    const localBoard = JSON.parse(JSON.stringify(board));
-    if (localBoard[tr][tc].piece === null || localBoard[tr][tc].piece.side === pieceSide) {
-      // Simple move to empty cell (or own piece — shouldn't happen but safe)
-      localBoard[tr][tc].piece = localBoard[fr][fc].piece;
-      localBoard[fr][fc].piece = null;
-    } else {
-      // Capture — we don't know the exact outcome, just clear source
-      // The real result comes from the API; for now show the moving piece at destination
-      localBoard[tr][tc].piece = localBoard[fr][fc].piece;
-      localBoard[fr][fc].piece = null;
+    const pResp = await playerRespPromise;
+    const pData = await pResp.json();
+    if (!pResp.ok) {
+      showStatusToast(pData.error || '走子失败，请重试');
+      overlays = [];
+      svgHighlightEdges = [];
+      return;
     }
-    board = localBoard;
-    lastPlayerMove = { from: [fr, fc], to: [tr, tc] };
+
+    // ---- Phase 2: apply REAL player result & combat immediately ----
+    board = pData.board;
+    turn = pData.turn;
+    winner = pData.winner;
+    applyServerMeta(pData);
+    lastPlayerMove = pData.player_move;
     lastAiMove = null;
-    lastMoveRecords.player = {
-      from: [fr, fc],
-      to: [tr, tc],
-      piece: { name: pieceText, side: pieceSide, order: movingPiece.order }
-    };
+    lastMoveRecords.player = (pData.move_records && pData.move_records.player)
+      ? pData.move_records.player
+      : fallbackMoveRecord(pData.player_move);
     lastMoveRecords.ai = null;
-    overlays = [
-      { row: fr, col: fc, cls: 'move-from' },
-      { row: tr, col: tc, cls: 'move-to' },
-    ];
     svgHighlightEdges = [];
+
+    const playerBattles = pData.battle_events || [];
+    appendBattleRecords(playerBattles);
     render();
     updatePanel();
-
-    await delay(500);
-
-    // ---- Phase 3: show "AI thinking" while waiting for API ----
-    overlays = [];
-    svgHighlightEdges = [];
-    render();
-    updatePanel(); // shows "AI 思考中..." because animating is still true
-
-    // NOW wait for API (may already be done, or may take seconds on hard mode)
-    const data = await apiPromise;
-    appendBattleRecords(data.battle_events);
-    const playerBattles = (data.battle_events || []).filter(e => e.phase !== 'ai');
-    const aiBattles = (data.battle_events || []).filter(e => e.phase === 'ai');
-
-    // Apply the real board_after_player (corrects any optimistic inaccuracy)
-    board = data.board_after_player;
-    lastPlayerMove = data.player_move;
-    lastMoveRecords.player = (data.move_records && data.move_records.player) ? data.move_records.player : fallbackMoveRecord(data.player_move);
-    lastMoveRecords.ai = null;
-    render();
 
     if (playerBattles.length) {
       await playBattleSequence(playerBattles, tr, tc);
     }
 
-    // ---- Phase 4: AI animation ----
-    if (data.ai_move && !data.winner) {
-      const aiFrom = data.ai_move.from;
-      const aiTo = data.ai_move.to;
-      const aiCell = data.board_after_player[aiFrom[0]][aiFrom[1]];
+    if (pData.winner) {
+      overlays = [];
+      SoundFX.play(pData.winner === 'B' ? 'win' : 'lose');
+      render();
+      updatePanel();
+      return;
+    }
+
+    // ---- Phase 3: AI thinking (real post-player board is already displayed) ----
+    overlays = [];
+    aiThinking = true;
+    render();
+    updatePanel();
+
+    const aResp = await fetch('/api/ai-move', { method: 'POST' });
+    const aData = await aResp.json();
+    aiThinking = false;
+    if (!aResp.ok) {
+      showStatusToast(aData.error || 'AI 响应失败');
+      return;
+    }
+
+    // ---- Phase 4: AI move animation (including AI winning/flag-capture moves!) ----
+    if (aData.ai_move) {
+      const preAiBoard = board;
+      const aiFrom = aData.ai_move.from;
+      const aiTo = aData.ai_move.to;
+      const aiCell = preAiBoard[aiFrom[0]][aiFrom[1]];
       const aiPieceText = (aiCell.piece && aiCell.piece.name) ? aiCell.piece.name : '?';
       const aiPieceSide = aiCell.piece ? aiCell.piece.side : 'A';
 
-      const aiPath = findMovePath(aiFrom[0], aiFrom[1], aiTo[0], aiTo[1]);
+      const aiPath = findMovePath(aiFrom[0], aiFrom[1], aiTo[0], aiTo[1], preAiBoard);
       overlays = [
         { row: aiFrom[0], col: aiFrom[1], cls: 'ai-from' },
         { row: aiTo[0], col: aiTo[1], cls: 'ai-to' },
@@ -1850,21 +2171,23 @@ async function makeMove(fr, fc, tr, tc) {
       svgHighlightEdges = pathToEdges(aiPath);
       render();
 
-      await delay(150);
+      await delay(120);
       playMoveSound('ai');
       await animateMove(aiPath, aiPieceText, aiPieceSide);
 
-      // ---- Phase 5: apply AI result ----
-      board = data.board;
-      turn = data.turn;
-      winner = data.winner;
-      lastAiMove = data.ai_move;
-      lastMoveRecords.ai = (data.move_records && data.move_records.ai) ? data.move_records.ai : fallbackMoveRecord(data.ai_move);
-      overlays = [
-        { row: aiFrom[0], col: aiFrom[1], cls: 'ai-from' },
-        { row: aiTo[0], col: aiTo[1], cls: 'ai-to' },
-      ];
+      // ---- Phase 5: apply AI result & play AI combat presentation ----
+      board = aData.board;
+      turn = aData.turn;
+      winner = aData.winner;
+      applyServerMeta(aData);
+      lastAiMove = aData.ai_move;
+      lastMoveRecords.ai = (aData.move_records && aData.move_records.ai)
+        ? aData.move_records.ai
+        : fallbackMoveRecord(aData.ai_move);
       svgHighlightEdges = [];
+
+      const aiBattles = aData.battle_events || [];
+      appendBattleRecords(aiBattles);
       render();
       updatePanel();
 
@@ -1872,31 +2195,36 @@ async function makeMove(fr, fc, tr, tc) {
         await playBattleSequence(aiBattles, aiTo[0], aiTo[1]);
       }
 
-      await delay(500);
+      await delay(250);
       overlays = [];
     } else {
-      lastAiMove = data.ai_move;
-      lastMoveRecords.ai = (data.move_records && data.move_records.ai) ? data.move_records.ai : fallbackMoveRecord(data.ai_move);
+      board = aData.board;
+      turn = aData.turn;
+      winner = aData.winner;
+      applyServerMeta(aData);
+      lastAiMove = null;
+      lastMoveRecords.ai = null;
       overlays = [];
     }
 
     // ---- Phase 6: final state ----
-    board = data.board;
-    turn = data.turn;
-    winner = data.winner;
-    if (data.winner) SoundFX.play(data.winner === 'B' ? 'win' : 'lose');
+    if (winner) SoundFX.play(winner === 'B' ? 'win' : 'lose');
     svgHighlightEdges = [];
     render();
     updatePanel();
 
+  } catch (_) {
+    showStatusToast('通信异常，请刷新或重试');
   } finally {
     // ALWAYS release the lock, even if an error occurred
+    aiThinking = false;
     animating = false;
     render();
     updatePanel();
     startMoveTimer();
   }
 }
+
 initOptionButtons();
 const sfxBtn = document.getElementById('sfx-toggle');
 if (sfxBtn) {
@@ -1907,6 +2235,8 @@ if (sfxBtn) {
 }
 renderBattleLog();
 renderScoreboard();
+// Auto-start a fresh default game on load so players immediately see the board
+startGame(true);
 </script>
 </body>
 </html>
